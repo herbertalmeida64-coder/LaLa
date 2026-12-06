@@ -1,0 +1,12 @@
+LaLa
+Copyright 2026 os autores do LaLa
+
+Este produto inclui o OpenJarvis v1.0.4 (https://github.com/open-jarvis/OpenJarvis),
+licenciado sob a Apache License, Version 2.0. O código do OpenJarvis está na pasta
+OpenJarvis/, idêntico à tag v1.0.4 (commit 0eb7811); ele só foi movido para essa
+subpasta. A cópia da licença dele está em OpenJarvis/LICENSE.
+
+O código acrescentado pelo LaLa (pastas gui/, ponte/, empacotar/, testes/, docs/ e os
+scripts da raiz) é licenciado sob a Apache License, Version 2.0 (arquivo LICENSE).
+
+LaLa não é afiliado ao projeto OpenJarvis nem endossado por ele.
