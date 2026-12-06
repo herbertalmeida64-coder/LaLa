@@ -47,18 +47,21 @@ if ($raiz.Length -gt 70) {
 
 # ---------------------------------------------------------------- 1. requisitos
 Titulo '1. Requisitos' '1. Requirements'
+# Só o Python 3.12 ou 3.13, pedidos pelo nome ao lançador "py": as bibliotecas com hash (e a voz) só existem
+# para estas versões. Nunca o primeiro "python" do PATH.
 $python = $null
-foreach ($tentativa in @(@('py', '-3.12'), @('py', '-3.13'), @('py', '-3.11'), @('python'))) {
+foreach ($versao in '3.12', '3.13') {
     try {
-        $exe = $tentativa[0]; $resto = @($tentativa | Select-Object -Skip 1)
-        $saida = & $exe @resto -c "import sys, tkinter; print(sys.executable if (3, 10) <= sys.version_info[:2] <= (3, 13) else '')" 2>$null
+        $saida = & py "-$versao" -c "import sys, tkinter; print(sys.executable if sys.version_info[:2] in ((3, 12), (3, 13)) else '')" 2>$null
         if ($LASTEXITCODE -eq 0 -and $saida) { $python = "$saida".Trim(); break }
     } catch { }
 }
 if ($python) { Certo "Python: $python" }
 else {
-    Aviso 'Falta o Python 3.10 a 3.13 (recomendado 3.12), com tkinter. Baixe em https://www.python.org/downloads/windows/' `
-          'Python 3.10 to 3.13 (3.12 recommended) with tkinter is missing. Download it from https://www.python.org/downloads/windows/'
+    Aviso 'Falta o Python 3.12 (ou 3.13), com tkinter e o lançador "py". O LaLa não usa outras versões.' `
+          'Python 3.12 (or 3.13) with tkinter and the "py" launcher is missing. LaLa does not use other versions.'
+    Aviso 'Baixe o 3.12 em https://www.python.org/downloads/windows/ (a instalação padrão já traz tkinter e py).' `
+          'Download 3.12 from https://www.python.org/downloads/windows/ (the default install includes tkinter and py).'
 }
 
 $uv = Get-Command uv -ErrorAction SilentlyContinue
@@ -227,7 +230,7 @@ else {
         # versões e hashes fixos em requisitos-voz.txt: as 10 bibliotecas de voz e as 3 dependências delas que o
         # ambiente do OpenJarvis não traz (flatbuffers, protobuf, pathvalidate)
         & uv pip install --python $venvPy --target $libs --no-deps --require-hashes -r (Join-Path $raiz 'requisitos-voz.txt')
-        if ($LASTEXITCODE -ne 0) { Aviso 'As bibliotecas de voz falharam (a voz precisa do Python 3.12 ou 3.13); o resto do LaLa funciona sem elas.' 'The voice libraries failed (voice needs Python 3.12 or 3.13); the rest of LaLa works without them.' }
+        if ($LASTEXITCODE -ne 0) { Aviso 'As bibliotecas de voz falharam; o resto do LaLa funciona sem elas.' 'The voice libraries failed; the rest of LaLa works without them.' }
         $baixar = @(
             @{ de = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx';      para = 'pt_BR-faber-medium.onnx' },
             @{ de = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx.json'; para = 'pt_BR-faber-medium.onnx.json' },

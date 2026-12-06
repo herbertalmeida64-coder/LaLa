@@ -213,7 +213,7 @@ LaLa creates no Windows service, scheduled task or autostart entry.
 ## Requirements
 
 - Windows 10 or 11.
-- Python 3.12 (3.10 to 3.13 work).
+- Python 3.12 (or 3.13; other versions are not used), with the `py` launcher.
 - [uv](https://github.com/astral-sh/uv), to build the Python environment.
 - [Ollama](https://ollama.com).
 - Recommended: an NVIDIA graphics card with 8 GB of memory. It works without one, but slowly; there is no
@@ -601,7 +601,7 @@ O LaLa não cria serviço do Windows, tarefa agendada nem arranque automático.
 ## Requisitos
 
 - Windows 10 ou 11.
-- Python 3.12 (serve de 3.10 a 3.13).
+- Python 3.12 (ou 3.13; outras versões não são usadas), com o lançador `py`.
 - [uv](https://github.com/astral-sh/uv), para montar o ambiente Python.
 - [Ollama](https://ollama.com).
 - Recomendado: placa NVIDIA com 8 GB de memória de vídeo. Sem placa de vídeo funciona, mas devagar; não há

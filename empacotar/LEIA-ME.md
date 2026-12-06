@@ -12,7 +12,7 @@ Brazilian Portuguese.
 ### What you need
 
 - Windows 10 or 11.
-- Python 3.12 (3.10 to 3.13 also work): https://www.python.org/downloads/windows/
+- Python 3.12 (or 3.13; other versions are not used), with the `py` launcher: https://www.python.org/downloads/windows/
 - uv, the package installer: `winget install --id astral-sh.uv -e`
 - Ollama: https://ollama.com/download
 - Recommended: an NVIDIA graphics card with 8 GB of video memory. It works without one, but slowly.
@@ -116,7 +116,7 @@ funciona em inglês e em português do Brasil.
 ### O que você precisa
 
 - Windows 10 ou 11.
-- Python 3.12 (serve de 3.10 a 3.13): https://www.python.org/downloads/windows/
+- Python 3.12 (ou 3.13; outras versões não são usadas), com o lançador `py`: https://www.python.org/downloads/windows/
 - uv, o instalador de pacotes: `winget install --id astral-sh.uv -e`
 - Ollama: https://ollama.com/download
 - Recomendado: placa NVIDIA com 8 GB de memória de vídeo. Sem ela funciona, mas devagar.
