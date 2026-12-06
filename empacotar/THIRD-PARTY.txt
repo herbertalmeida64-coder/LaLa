@@ -7,20 +7,39 @@ Included in this package
   Unmodified: no OpenJarvis file was changed. LaLa only adds the gui\ and ponte\ folders and the scripts next
   to this file. See NOTICE.txt.
 
-Installed by Instalar.ps1 on your PC (downloaded during installation, not redistributed in this package)
+Installed by Instalar.ps1 on your PC (downloaded from the source during installation, not in this package)
 - Python libraries from OpenJarvis's lock file (pypi.org), each under its own license.
-- manifold3d 3.5.5 - Apache License 2.0 (as declared on PyPI) - used by the 3D-printed parts feature (/part).
-- pypdf, cryptography, onnxruntime, piper-tts, faster-whisper, ctranslate2, tokenizers, av, huggingface-hub,
-  sounddevice, cffi, pycparser, kokoro-onnx - each under the license declared on PyPI (not reviewed here).
+- Libraries added by LaLa, with the license each one declares in its package metadata (as published on PyPI):
+  - manifold3d 3.5.5 - Apache-2.0 - 3D-printed parts (/part).
+  - pypdf 7.2.0 - BSD-3-Clause; cryptography 51.0.0 - Apache-2.0 OR BSD-3-Clause.
+  - Voice: onnxruntime 1.32.0 - MIT; faster-whisper 1.2.1 - MIT; ctranslate2 4.9.1 - MIT;
+    tokenizers 0.23.3 - Apache-2.0; huggingface-hub 2.5.0 - Apache-2.0; sounddevice 0.5.6 - MIT;
+    cffi 2.1.1 - MIT-0; pycparser 3.12 - BSD-3-Clause; flatbuffers 25.12.19 - Apache-2.0;
+    protobuf 7.36.2 - BSD-3-Clause; pathvalidate 3.3.1 - MIT; av 19.0.2 - BSD-3-Clause (its wheels include
+    the FFmpeg libraries, which are LGPL or GPL depending on the build).
+  - piper-tts 1.8.0 - GPL-3.0-or-later (it carries its own espeak-ng, also GPL-3.0). LaLa calls it to speak
+    the answers.
+  - GPL note: piper-tts (with its espeak-ng) and FFmpeg are downloaded by the installer to your PC from their
+    source. None of them is, or will be, in this package.
 - Piper voices (rhasspy/piper-voices on huggingface.co; repository license: MIT):
-  - "Faber" (Brazilian Portuguese): its model card lists a CC0 dataset; it was fine-tuned from a base model
-    trained on Hi-Fi TTS, whose license was not reviewed here.
+  - "Faber" (Brazilian Portuguese): dataset under CC0 (OHF-Voice voice-datasets). Fine-tuned from the US English
+    "hifi_tts_92" base model, trained on the Hi-Fi TTS dataset (OpenSLR SLR109), licensed CC BY 4.0:
+    https://www.openslr.org/109/ - this line is the attribution that license asks for.
   - "LJ Speech" (English, optional): trained from scratch on the public-domain LJ Speech dataset.
-- faster-whisper "small" model (Systran, huggingface.co): license not reviewed here.
-- Ollama models (qwen3.5, qwen2.5-coder, qwen3-embedding): each under the license on its model page; not
-  reviewed here.
+- faster-whisper "small" model (Systran/faster-whisper-small, huggingface.co) - MIT. Converted from
+  openai/whisper-small, whose Hugging Face page states Apache-2.0.
+- Ollama models:
+  - qwen3.5 (2b, 9b) and qwen2.5-coder (7b) - Apache-2.0 (the license text ships inside each model:
+    ollama show --license <model>).
+  - qwen3-embedding (0.6b) - Apache-2.0, as stated on Qwen/Qwen3-Embedding-0.6B on huggingface.co (the Ollama
+    copy carries no license text).
+  - Note: LaLa uses the 7B size of qwen2.5-coder. The 3B size has a different license ("Qwen Research",
+    non-commercial); do not swap it in for commercial use.
 
-Not included
+Not included, and why
+- Models, voices and the libraries above: they are large and each has its own license, so the installer
+  downloads them from their source instead of shipping them. This keeps the GPL components (piper-tts with
+  its espeak-ng, FFmpeg) and the CC BY 4.0 voice data out of the package.
 - Blender (GPL): LaLa calls it only if you already have it installed; it is never bundled.
 
 === Português ===
@@ -30,18 +49,37 @@ Incluído neste pacote
   Sem alterações: nenhum arquivo do OpenJarvis foi mudado. O LaLa só acrescenta as pastas gui\ e ponte\ e os
   scripts ao lado deste arquivo. Veja o NOTICE.txt.
 
-Instalados pelo Instalar.ps1 no seu PC (baixados na instalação, não redistribuídos neste pacote)
+Instalados pelo Instalar.ps1 no seu PC (baixados da origem na instalação, não vêm neste pacote)
 - Bibliotecas Python do arquivo de travamento do OpenJarvis (pypi.org), cada uma com a sua licença.
-- manifold3d 3.5.5 - Apache License 2.0 (como declarado no PyPI) - usada pelas peças para impressão 3D (/peca).
-- pypdf, cryptography, onnxruntime, piper-tts, faster-whisper, ctranslate2, tokenizers, av, huggingface-hub,
-  sounddevice, cffi, pycparser, kokoro-onnx - cada uma com a licença declarada no PyPI (não revisada aqui).
+- Bibliotecas acrescentadas pelo LaLa, com a licença que cada uma declara nos metadados do pacote (como no PyPI):
+  - manifold3d 3.5.5 - Apache-2.0 - peças para impressão 3D (/peca).
+  - pypdf 7.2.0 - BSD-3-Clause; cryptography 51.0.0 - Apache-2.0 OR BSD-3-Clause.
+  - Voz: onnxruntime 1.32.0 - MIT; faster-whisper 1.2.1 - MIT; ctranslate2 4.9.1 - MIT;
+    tokenizers 0.23.3 - Apache-2.0; huggingface-hub 2.5.0 - Apache-2.0; sounddevice 0.5.6 - MIT;
+    cffi 2.1.1 - MIT-0; pycparser 3.12 - BSD-3-Clause; flatbuffers 25.12.19 - Apache-2.0;
+    protobuf 7.36.2 - BSD-3-Clause; pathvalidate 3.3.1 - MIT; av 19.0.2 - BSD-3-Clause (os pacotes dela trazem
+    as bibliotecas do FFmpeg, que são LGPL ou GPL conforme a compilação).
+  - piper-tts 1.8.0 - GPL-3.0-or-later (traz o seu próprio espeak-ng, também GPL-3.0). O LaLa o chama para
+    falar as respostas.
+  - Nota sobre GPL: o piper-tts (com o seu espeak-ng) e o FFmpeg são baixados da origem pelo instalador no seu
+    PC. Nenhum deles vai, nem irá, neste pacote.
 - Vozes do Piper (rhasspy/piper-voices no huggingface.co; licença do repositório: MIT):
-  - "Faber" (português do Brasil): o cartão do modelo cita um conjunto de dados CC0; foi ajustada a partir de
-    um modelo-base treinado com o Hi-Fi TTS, cuja licença não foi revisada aqui.
+  - "Faber" (português do Brasil): conjunto de dados em CC0 (OHF-Voice voice-datasets). Ajustada a partir do
+    modelo-base americano "hifi_tts_92", treinado com o conjunto Hi-Fi TTS (OpenSLR SLR109), licença
+    CC BY 4.0: https://www.openslr.org/109/ - esta linha é a atribuição que essa licença pede.
   - "LJ Speech" (inglês, opcional): treinada do zero com o conjunto LJ Speech, de domínio público.
-- Modelo "small" do faster-whisper (Systran, huggingface.co): licença não revisada aqui.
-- Modelos do Ollama (qwen3.5, qwen2.5-coder, qwen3-embedding): cada um com a licença da sua página; não
-  revisadas aqui.
+- Modelo "small" do faster-whisper (Systran/faster-whisper-small, huggingface.co) - MIT. Convertido do
+  openai/whisper-small, cuja página no Hugging Face indica Apache-2.0.
+- Modelos do Ollama:
+  - qwen3.5 (2b, 9b) e qwen2.5-coder (7b) - Apache-2.0 (o texto da licença vem dentro de cada modelo:
+    ollama show --license <modelo>).
+  - qwen3-embedding (0.6b) - Apache-2.0, como diz a página Qwen/Qwen3-Embedding-0.6B no huggingface.co (a cópia
+    do Ollama não traz o texto da licença).
+  - Nota: o LaLa usa o tamanho 7B do qwen2.5-coder. O tamanho 3B tem outra licença ("Qwen Research", não
+    comercial); não o use no lugar do 7B para uso comercial.
 
-Não incluído
+Não incluído, e por quê
+- Modelos, vozes e as bibliotecas acima: são grandes e cada um tem a sua licença, por isso o instalador os baixa
+  da origem em vez de trazê-los no pacote. Assim os componentes GPL (piper-tts com o seu espeak-ng, FFmpeg) e
+  os dados de voz em CC BY 4.0 ficam fora do pacote.
 - Blender (GPL): o LaLa só o chama se você já o tiver instalado; ele nunca vai no pacote.

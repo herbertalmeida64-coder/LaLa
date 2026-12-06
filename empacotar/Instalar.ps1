@@ -221,15 +221,13 @@ else {
     Linha '     voz brasileira "Faber" do Piper (60 MB) e transcrição Whisper "small" (485 MB).' `
           '     the Brazilian Portuguese Piper voice "Faber" (60 MB) and the Whisper "small" transcription model (485 MB).'
     Linha "   Tudo vai para $voz e roda só neste PC." "   Everything goes to $voz and runs only on this PC."
-    Mostrar "uv pip install --target `"$libs`" --no-deps onnxruntime piper-tts faster-whisper ctranslate2 tokenizers av huggingface-hub sounddevice cffi pycparser"
-    Mostrar 'uv pip install kokoro-onnx==0.6.1     (traz as dependências que essas bibliotecas usam)' `
-            'uv pip install kokoro-onnx==0.6.1     (brings in the dependencies those libraries use)'
+    Mostrar "uv pip install --target `"$libs`" --no-deps --require-hashes -r requisitos-voz.txt     (onnxruntime, piper-tts, faster-whisper ...)"
     if (Perguntar 'Instalar a voz agora?' 'Install the voice now?') {
         New-Item -ItemType Directory -Force $libs, (Join-Path $voz 'whisper-small') | Out-Null
-        & uv pip install --python $venvPy 'kokoro-onnx==0.6.1'
-        # versões e hashes fixos em requisitos-voz.txt (onnxruntime, piper-tts, faster-whisper e o que elas usam)
+        # versões e hashes fixos em requisitos-voz.txt: as 10 bibliotecas de voz e as 3 dependências delas que o
+        # ambiente do OpenJarvis não traz (flatbuffers, protobuf, pathvalidate)
         & uv pip install --python $venvPy --target $libs --no-deps --require-hashes -r (Join-Path $raiz 'requisitos-voz.txt')
-        if ($LASTEXITCODE -ne 0) { Aviso 'As bibliotecas de voz falharam; o resto do LaLa funciona sem elas.' 'The voice libraries failed; the rest of LaLa works without them.' }
+        if ($LASTEXITCODE -ne 0) { Aviso 'As bibliotecas de voz falharam (a voz precisa do Python 3.12 ou 3.13); o resto do LaLa funciona sem elas.' 'The voice libraries failed (voice needs Python 3.12 or 3.13); the rest of LaLa works without them.' }
         $baixar = @(
             @{ de = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx';      para = 'pt_BR-faber-medium.onnx' },
             @{ de = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx.json'; para = 'pt_BR-faber-medium.onnx.json' },
