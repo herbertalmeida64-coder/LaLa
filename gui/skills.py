@@ -4,6 +4,10 @@ Cada skill é uma pasta em ~/.openjarvis/skills/<nome>/ com um SKILL.md. Só o t
 lido; nada é executado e nenhum outro arquivo da pasta é aberto. A skill ativa entra na instrução
 do modelo. As skills de fábrica ficam em skills_padrao/, ao lado deste arquivo, e são copiadas para
 a pasta do usuário na primeira vez (sem nunca sobrescrever o que ele editou).
+
+Idioma: cada skill de fábrica tem SKILL.md (português) e pode ter SKILL.en.md (inglês). Em inglês, a cópia
+de fábrica e o modelo de skill nova saem em inglês; uma skill de fábrica que o usuário não editou é lida
+no idioma atual. Skill criada ou editada pelo usuário é usada como ele escreveu, em qualquer idioma.
 """
 from __future__ import annotations
 
@@ -14,6 +18,9 @@ import shutil
 import unicodedata
 from pathlib import Path
 
+import idioma
+from idioma import N_, trad
+
 AQUI = Path(__file__).resolve().parent
 PASTA = Path(os.environ.get("OPENJARVIS_HOME") or (Path.home() / ".openjarvis"))
 PASTA_SKILLS = PASTA / "skills"
@@ -22,8 +29,9 @@ ESTADO = PASTA_SKILLS / "skills.json"
 LIMITE = 4500        # caracteres de uma skill que entram na instrução
 MAX_ATIVAS = 2       # mais do que isso o modelo local deixa de seguir
 RE_NOME = re.compile(r"^[a-z0-9][a-z0-9-]{1,39}$")
+ARQ_EN = "SKILL.en.md"   # versão em inglês de uma skill de fábrica
 
-MODELO_NOVA = """---
+MODELO_NOVA = N_("""---
 nome: {nome}
 descricao: (uma linha: para que serve e quando usar)
 ---
@@ -41,7 +49,7 @@ descricao: (uma linha: para que serve e quando usar)
 
 ## Não fazer
 - (erros comuns a evitar)
-"""
+""")
 
 
 def _sem_acentos(texto: str) -> str:
@@ -63,8 +71,39 @@ def _gravar(estado: dict) -> None:
     os.replace(tmp, ESTADO)
 
 
+def _arquivo_padrao(nome: str) -> Path:
+    """SKILL.md de fábrica no idioma atual: SKILL.en.md em inglês, se existir; senão o SKILL.md."""
+    pasta = PADRAO / nome
+    if idioma.ingles() and (pasta / ARQ_EN).is_file():
+        return pasta / ARQ_EN
+    return pasta / "SKILL.md"
+
+
+def _ler_texto(arquivo: Path) -> str | None:
+    try:
+        return arquivo.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _igual(texto: str | None) -> str | None:
+    return texto.replace("\r\n", "\n").strip() if texto is not None else None
+
+
+def _no_idioma_atual(nome: str, texto: str) -> str:
+    """Skill de fábrica que o usuário não editou sai no idioma atual; editada ou dele, fica como está."""
+    pasta = PADRAO / nome
+    if not (pasta / "SKILL.md").is_file():
+        return texto
+    atual = _ler_texto(_arquivo_padrao(nome))
+    if atual is None or _igual(texto) == _igual(atual):
+        return texto
+    de_fabrica = {_igual(_ler_texto(pasta / "SKILL.md")), _igual(_ler_texto(pasta / ARQ_EN))} - {None}
+    return atual if _igual(texto) in de_fabrica else texto
+
+
 def instalar_padrao() -> list[str]:
-    """Copia as skills de fábrica que ainda não existem (e que o usuário não removeu)."""
+    """Copia as skills de fábrica que ainda não existem (e que o usuário não removeu), no idioma atual."""
     novas: list[str] = []
     if not PADRAO.is_dir():
         return novas
@@ -77,7 +116,7 @@ def instalar_padrao() -> list[str]:
         if destino.exists():
             continue
         destino.mkdir(parents=True)
-        shutil.copyfile(arquivo, destino / "SKILL.md")
+        shutil.copyfile(_arquivo_padrao(origem.name), destino / "SKILL.md")
         novas.append(origem.name)
     return novas
 
@@ -85,10 +124,10 @@ def instalar_padrao() -> list[str]:
 def _ler(nome: str) -> dict | None:
     pasta = PASTA_SKILLS / nome
     arquivo = pasta / "SKILL.md"
-    try:
-        texto = arquivo.read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeDecodeError):
+    texto = _ler_texto(arquivo)
+    if texto is None:
         return None
+    texto = _no_idioma_atual(nome, texto)
     descricao, corpo = "", texto
     m = re.match(r"^---\s*\n(.*?)\n---\s*\n?(.*)$", texto, re.S)
     if m:
@@ -143,7 +182,7 @@ def contexto() -> str:
     return "\n\n".join(partes)
 
 
-AJUDA = (
+AJUDA = N_(
     "**Skills** (instruções de texto que me ensinam um tipo de tarefa; nada é executado)\n\n"
     "- `/skills` — lista as skills e mostra quais estão ativas.\n"
     "- `/skill <nome>` — ativa (no máximo duas ao mesmo tempo). `/skill desligar` desliga todas; "
@@ -152,6 +191,62 @@ AJUDA = (
     "- `/skill nova <nome>` — cria um modelo para você preencher. `/skill remover <nome>` apaga.\n"
     "- `/skill pasta` — onde ficam os arquivos, para editar no Bloco de Notas."
 )
+NAO_ACHEI = N_("Não achei essa skill. Veja `/skills`.")
+SEM_DESCRICAO = N_("sem descrição")
+# Subcomandos: off/view/show/new já chegam como desligar/ver/nova; os outros em inglês valem aqui.
+DESLIGAR_TUDO = ("desligar", "desativar", "nenhuma", "desligar tudo", "desligar todas", "desligar all",
+                 "disable", "deactivate", "none", "disable all", "deactivate all")
+
+
+def _listagem(todas: list[dict], ligadas: list[str]) -> str:
+    if not todas:
+        return trad("Nenhuma skill instalada. Crie uma com `/skill nova <nome>`.")
+    linhas = [trad("**Skills instaladas**"), ""]
+    for t in todas:
+        marca = " **(" + trad("ativa") + ")**" if t["nome"] in ligadas else ""
+        linhas.append(f"- `{t['nome']}`{marca} — {t['descricao'] or trad(SEM_DESCRICAO)}")
+    linhas.append("\n" + trad("Ative com `/skill <nome>`; veja o texto com `/skill ver <nome>`. "
+                              "`/skill ajuda` mostra o resto."))
+    return "\n".join(linhas)
+
+
+def _ver(alvo: dict) -> str:
+    aviso = ""
+    if len(alvo["corpo"]) > LIMITE:
+        aviso = "\n\n" + trad("**Atenção:** o texto tem {n} caracteres; só os primeiros {limite} entram na instrução.",
+                              n=len(alvo["corpo"]), limite=LIMITE)
+    if alvo["extras"]:
+        aviso += "\n\n" + trad("Outros arquivos na pasta (ignorados, nunca abertos nem executados):") + " " + \
+            ", ".join(f"`{e}`" for e in alvo["extras"][:10])
+    return f"**Skill `{alvo['nome']}`** — `{alvo['arquivo']}`\n\n{alvo['corpo']}{aviso}"
+
+
+def _nova(texto: str, canal: str) -> str:
+    if canal != "pc":
+        return trad("Criar skill só pela janela do PC.")
+    nome = re.sub(r"[^a-z0-9]+", "-", texto).strip("-")[:40]
+    if not RE_NOME.match(nome):
+        return trad("Use um nome curto, com letras, números e hífen. Exemplo: `/skill nova orcamento-solar`.")
+    destino = PASTA_SKILLS / nome
+    if destino.exists():
+        return trad("Já existe a skill `{nome}`. Veja com `/skill ver {nome}`.", nome=nome)
+    destino.mkdir(parents=True)
+    (destino / "SKILL.md").write_text(trad(MODELO_NOVA, nome=nome, titulo=nome.replace("-", " ").capitalize()),
+                                      encoding="utf-8")
+    return trad("Criei o modelo da skill `{nome}` em:\n\n`{arquivo}`\n\nAbra no Bloco de Notas, preencha "
+                "(até uma página) e ative com `/skill {nome}`.", nome=nome, arquivo=destino / "SKILL.md")
+
+
+def _restaurar(texto: str, estado: dict) -> str:
+    nome = texto.strip().replace(" ", "-")
+    if not RE_NOME.match(nome) or not (PADRAO / nome / "SKILL.md").is_file():
+        return trad("Só dá para restaurar uma skill de fábrica. Veja os nomes em `/skills`.")
+    estado["removidas"] = [n for n in estado["removidas"] if n != nome]
+    _gravar(estado)
+    destino = PASTA_SKILLS / nome
+    destino.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(_arquivo_padrao(nome), destino / "SKILL.md")
+    return trad("Skill `{nome}` restaurada com o texto de fábrica.", nome=nome)
 
 
 def comando(pedido: str, canal: str = "pc") -> str | None:
@@ -166,90 +261,59 @@ def comando(pedido: str, canal: str = "pc") -> str | None:
     ligadas = [n for n in estado["ativas"] if any(t["nome"] == n for t in todas)]
 
     if baixo in ("ajuda", "help", "?"):
-        return AJUDA
-    if not resto or baixo == "lista":
-        if not todas:
-            return "Nenhuma skill instalada. Crie uma com `/skill nova <nome>`."
-        linhas = ["**Skills instaladas**", ""]
-        for t in todas:
-            marca = " **(ativa)**" if t["nome"] in ligadas else ""
-            linhas.append(f"- `{t['nome']}`{marca} — {t['descricao'] or 'sem descrição'}")
-        linhas.append("\nAtive com `/skill <nome>`; veja o texto com `/skill ver <nome>`. `/skill ajuda` mostra o resto.")
-        return "\n".join(linhas)
-    if baixo == "pasta":
-        return f"As skills ficam em:\n\n`{PASTA_SKILLS}`\n\nCada pasta tem um `SKILL.md`; só esse arquivo é lido."
-    if baixo in ("desligar", "desativar", "nenhuma", "desligar tudo", "desligar todas"):
+        return trad(AJUDA)
+    if not resto or baixo in ("lista", "list"):
+        return _listagem(todas, ligadas)
+    if baixo in ("pasta", "folder"):
+        return trad("As skills ficam em:\n\n`{pasta}`\n\nCada pasta tem um `SKILL.md`; só esse arquivo é lido.",
+                    pasta=PASTA_SKILLS)
+    if baixo in DESLIGAR_TUDO:
         estado["ativas"] = []
         _gravar(estado)
-        return "Todas as skills foram desligadas."
-    m2 = re.match(r"^(desligar|desativar)\s+(.+)$", baixo)
+        return trad("Todas as skills foram desligadas.")
+    m2 = re.match(r"^(desligar|desativar|disable|deactivate)\s+(.+)$", baixo)
     if m2:
         alvo = _achar(m2.group(2), todas)
         if not alvo or alvo["nome"] not in ligadas:
-            return "Essa skill não está ativa. Veja `/skills`."
+            return trad("Essa skill não está ativa. Veja `/skills`.")
         estado["ativas"] = [n for n in ligadas if n != alvo["nome"]]
         _gravar(estado)
-        return f"Skill `{alvo['nome']}` desligada."
-    m2 = re.match(r"^(ver|mostrar|ler)\s+(.+)$", baixo)
+        return trad("Skill `{nome}` desligada.", nome=alvo["nome"])
+    m2 = re.match(r"^(ver|mostrar|ler|view|show|read)\s+(.+)$", baixo)
     if m2:
         alvo = _achar(m2.group(2), todas)
-        if not alvo:
-            return "Não achei essa skill. Veja `/skills`."
-        aviso = ""
-        if len(alvo["corpo"]) > LIMITE:
-            aviso = f"\n\n**Atenção:** o texto tem {len(alvo['corpo'])} caracteres; só os primeiros {LIMITE} entram na instrução."
-        if alvo["extras"]:
-            aviso += "\n\nOutros arquivos na pasta (ignorados, nunca abertos nem executados): " + ", ".join(f"`{e}`" for e in alvo["extras"][:10])
-        return f"**Skill `{alvo['nome']}`** — `{alvo['arquivo']}`\n\n{alvo['corpo']}{aviso}"
-    m2 = re.match(r"^(nova|criar)\s+(.+)$", baixo)
+        return _ver(alvo) if alvo else trad(NAO_ACHEI)
+    m2 = re.match(r"^(nova|criar|new|create)\s+(.+)$", baixo)
+    if m2:
+        return _nova(m2.group(2), canal)
+    m2 = re.match(r"^(remover|apagar|excluir|remove|delete)\s+(.+)$", baixo)
     if m2:
         if canal != "pc":
-            return "Criar skill só pela janela do PC."
-        nome = re.sub(r"[^a-z0-9]+", "-", m2.group(2)).strip("-")[:40]
-        if not RE_NOME.match(nome):
-            return "Use um nome curto, com letras, números e hífen. Exemplo: `/skill nova orcamento-solar`."
-        destino = PASTA_SKILLS / nome
-        if destino.exists():
-            return f"Já existe a skill `{nome}`. Veja com `/skill ver {nome}`."
-        destino.mkdir(parents=True)
-        (destino / "SKILL.md").write_text(MODELO_NOVA.format(nome=nome, titulo=nome.replace("-", " ").capitalize()), encoding="utf-8")
-        return (f"Criei o modelo da skill `{nome}` em:\n\n`{destino / 'SKILL.md'}`\n\nAbra no Bloco de Notas, preencha "
-                f"(até uma página) e ative com `/skill {nome}`.")
-    m2 = re.match(r"^(remover|apagar|excluir)\s+(.+)$", baixo)
-    if m2:
-        if canal != "pc":
-            return "Remover skill só pela janela do PC."
+            return trad("Remover skill só pela janela do PC.")
         alvo = _achar(m2.group(2), todas)
         if not alvo:
-            return "Não achei essa skill. Veja `/skills`."
+            return trad(NAO_ACHEI)
         shutil.rmtree(PASTA_SKILLS / alvo["nome"])
         estado["ativas"] = [n for n in ligadas if n != alvo["nome"]]
         if (PADRAO / alvo["nome"]).is_dir() and alvo["nome"] not in estado["removidas"]:
             estado["removidas"].append(alvo["nome"])   # de fábrica: não volta sozinha
         _gravar(estado)
-        return f"Skill `{alvo['nome']}` removida."
-    m2 = re.match(r"^(restaurar)\s+(.+)$", baixo)
+        return trad("Skill `{nome}` removida.", nome=alvo["nome"])
+    m2 = re.match(r"^(restaurar|restore)\s+(.+)$", baixo)
     if m2:
-        nome = m2.group(2).strip().replace(" ", "-")
-        if not (PADRAO / nome / "SKILL.md").is_file():
-            return "Só dá para restaurar uma skill de fábrica. Veja os nomes em `/skills`."
-        estado["removidas"] = [n for n in estado["removidas"] if n != nome]
-        _gravar(estado)
-        destino = PASTA_SKILLS / nome
-        destino.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(PADRAO / nome / "SKILL.md", destino / "SKILL.md")
-        return f"Skill `{nome}` restaurada com o texto de fábrica."
+        return _restaurar(m2.group(2), estado)
 
-    alvo = _achar(re.sub(r"^(ativar|ligar|usar)\s+", "", baixo), todas)
+    alvo = _achar(re.sub(r"^(ativar|ligar|usar|activate|enable|use|on)\s+", "", baixo), todas)
     if not alvo:
-        return "Não achei essa skill. Veja a lista com `/skills`."
+        return trad("Não achei essa skill. Veja a lista com `/skills`.")
     if alvo["nome"] in ligadas:
-        return f"A skill `{alvo['nome']}` já está ativa."
+        return trad("A skill `{nome}` já está ativa.", nome=alvo["nome"])
     saiu = ""
     if len(ligadas) >= MAX_ATIVAS:
-        saiu = f" Desliguei `{ligadas[0]}` para caber (o limite são {MAX_ATIVAS} ao mesmo tempo)."
+        saiu = " " + trad("Desliguei `{nome}` para caber (o limite são {limite} ao mesmo tempo).",
+                          nome=ligadas[0], limite=MAX_ATIVAS)
         ligadas = ligadas[1:]
     estado["ativas"] = ligadas + [alvo["nome"]]
     _gravar(estado)
-    return (f"Skill `{alvo['nome']}` ativa: {alvo['descricao'] or 'sem descrição'}.{saiu}\n\n"
-            "Vale para as próximas mensagens, até você usar `/skill desligar`.")
+    return trad("Skill `{nome}` ativa: {descricao}.{saiu}\n\nVale para as próximas mensagens, até você usar "
+                "`/skill desligar`.", nome=alvo["nome"], descricao=alvo["descricao"] or trad(SEM_DESCRICAO), saiu=saiu)

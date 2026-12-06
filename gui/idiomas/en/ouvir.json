@@ -1,0 +1,10 @@
+{
+ "Não consegui abrir o microfone. Confira se há um microfone ligado e se o Windows permite que aplicativos o usem (Configurações › Privacidade › Microfone). ({erro})": "I couldn't open the microphone. Check that a microphone is connected and that Windows lets apps use it (Settings › Privacy & security › Microphone). ({erro})",
+ "A transcrição falhou: {tipo}: {erro}": "Speech-to-text failed: {tipo}: {erro}",
+ "O modelo de transcrição não está em `{pasta}`.": "The speech-to-text model isn't in `{pasta}`.",
+ "Já estou ouvindo ou transcrevendo.": "I'm already listening or transcribing.",
+ "A gravação ficou curta demais. Clique no microfone, fale e clique de novo.": "The recording was too short. Click the microphone, speak, and click again.",
+ "Não captei som nenhum. Confira qual microfone é o padrão do Windows e o volume dele.": "I didn't pick up any sound. Check which microphone is the Windows default and its volume.",
+ "Não entendi nenhuma fala na gravação.": "I couldn't make out any speech in the recording.",
+ "Termine a gravação em andamento antes de começar a conversa.": "Finish the current recording before starting the conversation."
+}

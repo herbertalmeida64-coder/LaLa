@@ -3,6 +3,7 @@
 - Uma conversa = um arquivo JSON (<id>.json) com título, categoria, datas e as mensagens.
 - As categorias ficam em categorias.json; cada uma pode estar ligada a um projeto do LaLa.
 - Este módulo não conhece a janela: só lê e grava arquivos.
+- Os rótulos que a janela mostra (grupos de data, título padrão) saem no idioma atual, na hora da chamada.
 """
 
 from __future__ import annotations
@@ -16,10 +17,15 @@ import uuid
 from datetime import date, datetime
 from pathlib import Path
 
+import idioma
+from idioma import N_, trad
+
 PASTA = Path(os.environ.get("OPENJARVIS_HOME") or (Path.home() / ".openjarvis")) / "historico"
 ARQ_CATEGORIAS = PASTA / "categorias.json"
 MAX_TITULO = 60
 RE_ID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{6}$")
+SEM_TITULO = N_("Conversa sem título")
+GRUPOS = (N_("Hoje"), N_("Ontem"), N_("Esta semana"), N_("Este mês"), N_("Mais antigas"))
 
 
 def _norm(texto: str) -> str:
@@ -33,7 +39,7 @@ def novo_id() -> str:
 
 def _arquivo(conv_id: str) -> Path:
     if not RE_ID.match(conv_id):
-        raise ValueError("id de conversa inválido")
+        raise ValueError(trad("id de conversa inválido"))
     return PASTA / f"{conv_id}.json"
 
 
@@ -43,7 +49,7 @@ def titulo_automatico(texto: str) -> str:
     t = re.sub(r"[*_`#>]+", "", t)
     t = re.sub(r"\s+", " ", t).strip(" .:;,-")
     if not t:
-        return "Conversa sem título"
+        return trad(SEM_TITULO)
     if len(t) > MAX_TITULO:
         corte = t.rfind(" ", 0, MAX_TITULO)
         t = t[: corte if corte > 20 else MAX_TITULO].rstrip(" ,.;:-") + "…"
@@ -55,7 +61,7 @@ def salvar(conv: dict) -> dict:
     agora = time.time()
     reg = {
         "id": conv.get("id") or novo_id(),
-        "titulo": (conv.get("titulo") or "").strip()[:120] or "Conversa sem título",
+        "titulo": (conv.get("titulo") or "").strip()[:120] or trad(SEM_TITULO),
         "categoria": (conv.get("categoria") or "").strip(),
         "fixada": bool(conv.get("fixada")),
         "criada": conv.get("criada") or agora,
@@ -80,7 +86,9 @@ def carregar(conv_id: str) -> dict | None:
         return None
     reg["mensagens"] = [(str(m[0]), str(m[1])) for m in reg["mensagens"] if isinstance(m, list) and len(m) == 2]
     reg["locais"] = [i for i in reg.get("locais", []) if isinstance(i, int)]
-    reg.setdefault("titulo", "Conversa sem título")
+    reg.setdefault("titulo", SEM_TITULO)
+    if reg["titulo"] in (SEM_TITULO, idioma.catalogo().get(SEM_TITULO)):
+        reg["titulo"] = trad(SEM_TITULO)   # título padrão gravado num idioma aparece no idioma atual
     reg.setdefault("categoria", "")
     reg.setdefault("fixada", False)
     reg.setdefault("criada", 0)
@@ -145,21 +153,21 @@ def listar(categoria: str | None = None, busca: str = "") -> list[dict]:
 
 
 def grupo(carimbo: float, hoje: date | None = None) -> str:
-    """Em que grupo de data a conversa aparece na lista."""
+    """Em que grupo de data a conversa aparece na lista (rótulo já no idioma atual)."""
     hoje = hoje or date.today()
     try:
         dias = (hoje - date.fromtimestamp(float(carimbo))).days
     except (OverflowError, OSError, ValueError):
-        return "Mais antigas"
+        return trad(GRUPOS[4])
     if dias <= 0:
-        return "Hoje"
+        return trad(GRUPOS[0])
     if dias == 1:
-        return "Ontem"
+        return trad(GRUPOS[1])
     if dias < 7:
-        return "Esta semana"
+        return trad(GRUPOS[2])
     if dias < 31:
-        return "Este mês"
-    return "Mais antigas"
+        return trad(GRUPOS[3])
+    return trad(GRUPOS[4])
 
 
 # ---- categorias ------------------------------------------------------------

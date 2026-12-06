@@ -13,6 +13,9 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
+import idioma
+from idioma import N_, trad
+
 PASTA = Path(os.environ.get("OPENJARVIS_HOME") or (Path.home() / ".openjarvis"))
 SAIDA = PASTA / "saida"
 
@@ -62,6 +65,11 @@ def _dentro(caminho: Path, raizes: list[Path]) -> bool:
     return False
 
 
+def _prefixo_sem_nome() -> str:
+    """Nome dos blocos que vieram sem nome de arquivo: arquivo_N (pt) / file_N (en)."""
+    return "file" if idioma.ingles() else "arquivo"
+
+
 def _segredo(nome: str) -> bool:
     baixo = nome.lower()
     return any(fnmatch.fnmatch(baixo, padrao) for padrao in SEGREDOS)
@@ -99,7 +107,7 @@ def extrair_arquivos(resposta: str) -> list[tuple[str, str]]:
         else:
             linha = antes[0].replace("*", "").replace("`", "")
             linha = re.sub(r"^[#>\-\s\d.)]*", "", linha).strip().rstrip(":").strip()
-            linha = re.sub(r"^(arquivo|file|ficheiro|nome do arquivo)\s*:?\s*", "", linha, flags=re.I).strip("`*: ")
+            linha = re.sub(r"^(arquivo|file ?name|file|ficheiro|nome do arquivo)\s*:?\s*", "", linha, flags=re.I).strip("`*: ")
         if RE_NOME_ARQ.fullmatch(linha):
             nome = _nome_seguro(linha)
         if nome is None:
@@ -111,7 +119,7 @@ def extrair_arquivos(resposta: str) -> list[tuple[str, str]]:
                     corpo = "\n".join(corpo.splitlines()[1:]).lstrip("\n")
         if nome is None:
             ext = EXT_POR_LINGUAGEM.get(linguagem, "txt")
-            nome = ext if ext == "Dockerfile" else f"arquivo_{n}.{ext}"
+            nome = ext if ext == "Dockerfile" else f"{_prefixo_sem_nome()}_{n}.{ext}"
         base, k = nome, 2
         while nome.lower() in usados:
             raiz, ponto, ext = base.rpartition(".")
@@ -140,25 +148,27 @@ def salvar(resposta: str, argumento: str = "") -> tuple[str, Path | None]:
     arg = argumento.strip()
     quer_zip = bool(re.search(r"(^|\s)zip$", arg, re.I))
     arg = re.sub(r"(^|\s)zip$", "", arg, flags=re.I).strip()
-    tudo = bool(re.search(r"(^|\s)tudo$", arg, re.I))
-    arg = re.sub(r"(^|\s)tudo$", "", arg, flags=re.I).strip()
+    tudo = bool(re.search(r"(^|\s)(tudo|all)$", arg, re.I))
+    arg = re.sub(r"(^|\s)(tudo|all)$", "", arg, flags=re.I).strip()
     arquivos = extrair_arquivos(resposta or "")
     # Com arquivos nomeados na resposta, bloco sem nome costuma ser exemplo de uso (comandos), não arquivo.
-    com_nome = [a for a in arquivos if not re.match(r"arquivo_\d+\.", a[0])]
+    sem_nome = re.compile(re.escape(_prefixo_sem_nome()) + r"_\d+\.")
+    com_nome = [a for a in arquivos if not sem_nome.match(a[0])]
     de_fora = 0
     if com_nome and not tudo:
         de_fora = len(arquivos) - len(com_nome)
         arquivos = com_nome
     if not arquivos:
-        return ("A última resposta não tem bloco de código para salvar. Peça o arquivo de novo "
-                "(com `/skill criar-arquivos` ativa eu já escrevo no formato certo).", None)
+        return (trad("A última resposta não tem bloco de código para salvar. Peça o arquivo de novo "
+                     "(com `/skill criar-arquivos` ativa eu já escrevo no formato certo)."), None)
     if sum(len(c) for _, c in arquivos) > MAX_TEXTO:
-        return "Os blocos somam mais de 2 MB; não gravei.", None
+        return trad("Os blocos somam mais de 2 MB; não gravei."), None
     if arg and len(arquivos) == 1 and "." in arg and _nome_seguro(arg):
         arquivos = [(_nome_seguro(arg), arquivos[0][1])]
         arg = ""
     nome_pasta = re.sub(r"[^\w\-]+", "-", arg).strip("-")[:40] if arg else ""
-    pasta = SAIDA / (nome_pasta or f"arquivos-{datetime.now():%Y%m%d-%H%M%S}")
+    prefixo_pasta = "files" if idioma.ingles() else "arquivos"
+    pasta = SAIDA / (nome_pasta or f"{prefixo_pasta}-{datetime.now():%Y%m%d-%H%M%S}")
     base_pasta, k = pasta, 2
     while pasta.exists():
         pasta = base_pasta.with_name(f"{base_pasta.name}_{k}")
@@ -169,22 +179,24 @@ def salvar(resposta: str, argumento: str = "") -> tuple[str, Path | None]:
         destino.parent.mkdir(parents=True, exist_ok=True)
         dados = _fim_de_linha(nome, conteudo)
         destino.write_bytes(dados)
-        linhas.append(f"- `{nome}` ({len(dados):,} bytes)".replace(",", "."))
-    msg = [f"Gravei {len(arquivos)} arquivo(s) em:\n\n`{pasta}`\n", *linhas]
-    if any(re.match(r"arquivo_\d+\.", n) for n, _ in arquivos):
-        msg.append("\nOs que ficaram como `arquivo_N` vieram sem nome na resposta; renomeie ou peça de novo com o nome "
-                   "de cada arquivo na linha acima do bloco.")
+        linhas.append(f"- `{nome}` ({idioma.numero(len(dados), 0)} bytes)")
+    msg = [trad("Gravei {n} arquivo(s) em:\n\n`{pasta}`\n", n=len(arquivos), pasta=pasta), *linhas]
+    if any(sem_nome.match(n) for n, _ in arquivos):
+        msg.append(trad("\nOs que ficaram como `arquivo_N` vieram sem nome na resposta; renomeie ou peça de novo "
+                        "com o nome de cada arquivo na linha acima do bloco."))
     sobras = sorted({n for n, c in arquivos
-                     if re.search(r"NOME_DO_|NomeDoApp|programa\.exe|SEU_|TROCAR|caminho[\\/]para[\\/]", c)})
+                     if re.search(r"NOME_DO_|NomeDoApp|programa\.exe|SEU_|TROCAR|caminho[\\/]para[\\/]|"
+                                  r"YOUR_|path[\\/]to[\\/]", c)})
     if sobras:
-        msg.append("\n**Atenção:** ainda há nome de exemplo para trocar em: " + ", ".join(f"`{n}`" for n in sobras) + ".")
+        nomes = ", ".join(f"`{n}`" for n in sobras)
+        msg.append(trad("\n**Atenção:** ainda há nome de exemplo para trocar em: {nomes}.", nomes=nomes))
     if de_fora:
-        msg.append(f"\n{de_fora} bloco(s) sem nome de arquivo ficaram de fora (costumam ser exemplos de comando). "
-                   "Para gravar todos: `/salvar tudo`.")
+        msg.append(trad("\n{de_fora} bloco(s) sem nome de arquivo ficaram de fora (costumam ser exemplos de "
+                        "comando). Para gravar todos: `/salvar tudo`.", de_fora=de_fora))
     if quer_zip:
         texto_zip, _ = compactar(pasta)
         msg.append("\n" + texto_zip)
-    msg.append("\nNão executei nem testei nada: são arquivos de texto. Confira antes de usar.")
+    msg.append(trad("\nNão executei nem testei nada: são arquivos de texto. Confira antes de usar."))
     return "\n".join(msg), pasta
 
 
@@ -192,10 +204,10 @@ def compactar(origem: Path, destino: Path | None = None) -> tuple[str, Path | No
     """Cria um .zip de uma pasta ou arquivo. Devolve (mensagem, caminho do zip)."""
     origem = Path(origem)
     if not origem.exists():
-        return f"Não achei `{origem}`.", None
+        return trad("Não achei `{origem}`.", origem=origem), None
     if not _dentro(origem, _raizes()):
         raizes = ", ".join(f"`{r}`" for r in _raizes())
-        return f"Só compacto o que está dentro de: {raizes}.", None
+        return trad("Só compacto o que está dentro de: {raizes}.", raizes=raizes), None
     SAIDA.mkdir(parents=True, exist_ok=True)
     if destino is None:
         destino = SAIDA / f"{origem.stem if origem.is_file() else origem.name}-{datetime.now():%Y%m%d-%H%M}.zip"
@@ -209,7 +221,7 @@ def compactar(origem: Path, destino: Path | None = None) -> tuple[str, Path | No
     total = 0
     if origem.is_file():
         if _segredo(origem.name):
-            return "Esse arquivo parece guardar um segredo (chave, senha, token); não compacto.", None
+            return trad("Esse arquivo parece guardar um segredo (chave, senha, token); não compacto."), None
         itens.append((origem, origem.name))
         total = origem.stat().st_size
     else:
@@ -232,10 +244,10 @@ def compactar(origem: Path, destino: Path | None = None) -> tuple[str, Path | No
                     continue
                 itens.append((caminho, str(Path(origem.name) / rel)))
                 if len(itens) > MAX_ARQUIVOS or total > MAX_BYTES:
-                    return (f"É grande demais para compactar por aqui (mais de {MAX_ARQUIVOS} arquivos ou 1 GB). "
-                            "Compacte uma subpasta."), None
+                    return trad("É grande demais para compactar por aqui (mais de {maximo} arquivos ou 1 GB). "
+                                "Compacte uma subpasta.", maximo=MAX_ARQUIVOS), None
     if not itens:
-        return "Não sobrou nenhum arquivo para compactar.", None
+        return trad("Não sobrou nenhum arquivo para compactar."), None
     tmp = destino.with_suffix(".zip.tmp")
     try:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
@@ -245,20 +257,21 @@ def compactar(origem: Path, destino: Path | None = None) -> tuple[str, Path | No
     except OSError as exc:
         if tmp.exists():
             tmp.unlink()
-        return f"Não consegui criar o zip: {exc}", None
+        return trad("Não consegui criar o zip: {erro}", erro=exc), None
     with zipfile.ZipFile(destino) as z:
         ruim = z.testzip()
     tamanho = destino.stat().st_size
-    msg = [f"Zip criado com {len(itens)} arquivo(s), {tamanho / 1048576:.1f} MB (original {total / 1048576:.1f} MB):\n\n`{destino}`"]
+    msg = [trad("Zip criado com {n} arquivo(s), {mb} MB (original {original} MB):\n\n`{destino}`",
+                n=len(itens), mb=f"{tamanho / 1048576:.1f}", original=f"{total / 1048576:.1f}", destino=destino)]
     if ruim:
-        msg.append(f"\n**Atenção:** a conferência do zip acusou erro em `{ruim}`.")
+        msg.append(trad("\n**Atenção:** a conferência do zip acusou erro em `{ruim}`.", ruim=ruim))
     if fora:
-        mostra = ", ".join(f"`{f}`" for f in fora[:8]) + (f" e mais {len(fora) - 8}" if len(fora) > 8 else "")
-        msg.append(f"\nFicaram de fora (pastas geradas e possíveis segredos): {mostra}.")
+        mostra = ", ".join(f"`{f}`" for f in fora[:8]) + (trad(" e mais {n}", n=len(fora) - 8) if len(fora) > 8 else "")
+        msg.append(trad("\nFicaram de fora (pastas geradas e possíveis segredos): {mostra}.", mostra=mostra))
     return "\n".join(msg), destino
 
 
-AJUDA = (
+AJUDA = N_(
     "**Criar arquivos**\n\n"
     "- `/salvar` — grava em arquivos os blocos de código da minha última resposta (Dart, scripts de instalador, "
     "configuração, qualquer texto). `/salvar nome-da-pasta` escolhe a pasta; `/salvar main.dart` dá o nome quando "
@@ -283,28 +296,29 @@ def _ultima_pasta() -> Path | None:
 def comando(pedido: str, canal: str = "pc") -> str | None:
     s = pedido.strip()
     baixo = s.lower()
-    if baixo in ("/arquivos", "/salvar ajuda", "/zip ajuda"):
-        return AJUDA
+    if baixo in ("/arquivos", "/salvar ajuda", "/zip ajuda", "/salvar help", "/zip help"):
+        return trad(AJUDA)
     if baixo in ("/saida", "/saída"):
         try:
             itens = sorted(SAIDA.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True)[:12]
         except OSError:
             itens = []
         if not itens:
-            return f"A pasta de saída está vazia:\n\n`{SAIDA}`"
-        return f"**Pasta de saída:** `{SAIDA}`\n\n" + "\n".join(f"- `{p.name}{'\\' if p.is_dir() else ''}`" for p in itens)
+            return trad("A pasta de saída está vazia:\n\n`{pasta}`", pasta=SAIDA)
+        return (trad("**Pasta de saída:** `{pasta}`\n\n", pasta=SAIDA)
+                + "\n".join(f"- `{p.name}{'\\' if p.is_dir() else ''}`" for p in itens))
     m = re.match(r"^/(zip|zipar)\b\s*(.*)$", s, re.I | re.S)
     if not m:
         return None
     if canal != "pc":
-        return "Criar zip só pela janela do PC."
+        return trad("Criar zip só pela janela do PC.")
     alvo = m.group(2).strip().strip('"')
     if not alvo:
         pasta = _ultima_pasta()
         if pasta is None:
-            return "Diga o que compactar: `/zip C:\\caminho\\da\\pasta`, `/zip projeto` ou use `/salvar` antes."
+            return trad("Diga o que compactar: `/zip C:\\caminho\\da\\pasta`, `/zip projeto` ou use `/salvar` antes.")
         return compactar(pasta)[0]
-    if alvo.lower() in ("projeto", "projeto ativo"):
+    if alvo.lower() in ("projeto", "projeto ativo", "project", "active project"):
         try:
             import oficina
 
@@ -312,7 +326,7 @@ def comando(pedido: str, canal: str = "pc") -> str | None:
         except Exception:  # noqa: BLE001
             projeto = None
         if not projeto:
-            return "Não há projeto ativo. Veja `/projetos`."
+            return trad("Não há projeto ativo. Veja `/projetos`.")
         return compactar(Path(projeto["caminho"]))[0]
     caminho = Path(alvo)
     if not caminho.is_absolute():

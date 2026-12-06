@@ -13,8 +13,17 @@ import zipfile
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import idioma
+from idioma import trad
+
 PEDIDO = re.compile(r"\b(planilhas?|excel|xlsx|spreadsheets?)\b", re.I)
 MAX_LINHAS, MAX_COLUNAS, MAX_ABAS = 2000, 60, 8
+# Palavras do pedido que não entram no nome do arquivo (o inglês só vale com o LaLa em inglês).
+PALAVRAS_FORA_DO_NOME = {"crie", "cria", "criar", "faça", "faca", "fazer", "monte", "montar", "gere", "gerar",
+                         "uma", "para", "com", "por", "que", "dos", "das", "meus", "minhas", "favor", "quero"}
+PALAVRAS_FORA_DO_NOME_EN = {"create", "make", "build", "generate", "put", "together", "set", "the", "for", "with",
+                            "and", "please", "want", "need", "give", "can", "you", "could", "would", "new", "some",
+                            "into", "from", "that", "this", "out"}
 
 # Nomes de funções em português -> nomes que o arquivo .xlsx guarda (sempre em inglês).
 FUNCOES = {
@@ -27,10 +36,14 @@ FUNCOES = {
 PERMITIDAS = set(FUNCOES.values())
 
 
+# Verbos e perguntas em português e em inglês (o pedido pode vir nos dois idiomas).
 RE_CRIAR = re.compile(r"\b(cri[ae]\w*|fa[cz]\w*|faca|mont[ae]\w*|ger[ae]\w*|prepar\w+|elabor\w+|constr\w+|"
-                      r"organiz\w+|coloc\w+|transform\w+|quero|queria|preciso|me\s+d[aáeê])\b", re.I)
+                      r"organiz\w+|coloc\w+|transform\w+|quero|queria|preciso|me\s+d[aáeê]|"
+                      r"creat\w*|mak(?:e|es|ing)|build\w*|generat\w+|put\s+together|set\s+up|want|need|"
+                      r"give\s+me)\b", re.I)
 RE_DUVIDA = re.compile(r"^\s*(como|o\s+que|qual|quais|por\s*que|porque|onde|quando|para\s+que|"
-                       r"abr[aei]\w*|abre|fech\w+)\b", re.I)
+                       r"abr[aei]\w*|abre|fech\w+|"
+                       r"how|what|which|why|where|when|open\w*|clos\w+)\b", re.I)
 
 
 def pediu_planilha(pedido: str) -> bool:
@@ -40,7 +53,7 @@ def pediu_planilha(pedido: str) -> bool:
     if RE_CRIAR.search(pedido):
         return True
     # Sem verbo de criar: "planilha de gastos de dezembro" vale; "como abro o Excel?" não.
-    return not RE_DUVIDA.search(pedido) and bool(re.search(r"\bplanilhas?\b", pedido, re.I))
+    return not RE_DUVIDA.search(pedido) and bool(re.search(r"\b(planilhas?|spreadsheets?)\b", pedido, re.I))
 
 
 # ---- ler as tabelas Markdown da resposta ----------------------------------
@@ -93,7 +106,9 @@ def _formula(texto: str) -> str:
     partes = re.split(r'("[^"]*")', corpo)  # não mexer dentro de textos entre aspas
     for n in range(0, len(partes), 2):
         trecho = partes[n].replace(";", ",")
-        trecho = re.sub(r"(\d),(\d{1,2})(?!\d)(?=\s*[-+*/)^]|\s*$)", r"\1.\2", trecho)
+        if not idioma.ingles():
+            # Vírgula decimal (12,5) só em português; em inglês a vírgula separa argumentos: ROUND(A1,2).
+            trecho = re.sub(r"(\d),(\d{1,2})(?!\d)(?=\s*[-+*/)^]|\s*$)", r"\1.\2", trecho)
         trecho = re.sub(
             r"([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ.]*)\s*\(",
             lambda m: FUNCOES.get(m.group(1).upper(), m.group(1).upper()) + "(", trecho)
@@ -176,11 +191,11 @@ def avisos_de_formulas(linhas: list[list[str]]) -> list[str]:
             tipo, valor = interpretar(texto)
             if tipo != "f":
                 if texto.strip().startswith("=") and len(texto.strip()) > 1:
-                    avisos.append(f"{_coluna(c)}{r} ficou como texto (fórmula não reconhecida)")
+                    avisos.append(trad("{celula} ficou como texto (fórmula não reconhecida)", celula=f"{_coluna(c)}{r}"))
                 continue
             for a, b in re.findall(r"\$?([A-Z]{1,3})\$?(\d{1,7})", re.sub(r'"[^"]*"', "", str(valor))):
                 if a == _coluna(c) and int(b) == r:
-                    avisos.append(f"{_coluna(c)}{r} aponta para ela mesma")
+                    avisos.append(trad("{celula} aponta para ela mesma", celula=f"{_coluna(c)}{r}"))
                     break
     return avisos
 
@@ -196,12 +211,18 @@ def interpretar(texto: str) -> tuple[str, object]:
         # referências a outros arquivos) fica como texto e não é executada pelo Excel.
         return ("f", formula) if formula_valida(formula) else ("s", t)
     tipo, bruto = "n", t
-    m = re.fullmatch(r"(-?)\s*R\$\s*(-?[\d.,]+)", t)
+    ingles = idioma.ingles()
+    m = re.fullmatch(r"(-?)\s*R\$\s*(-?[\d.,]+)", t) or (
+        re.fullmatch(r"(-?)\s*(?:US)?\$\s*(-?[\d.,]+)", t) if ingles else None)
     if m:
         tipo, bruto = "m", m.group(1) + m.group(2)
     elif t.endswith("%"):
         tipo, bruto = "p", t[:-1].strip()
-    if re.fullmatch(r"-?\d{1,3}(\.\d{3})+(,\d+)?", bruto) or re.fullmatch(r"-?\d+,\d+", bruto):
+    if ingles and re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", bruto):
+        numero = float(bruto.replace(",", ""))  # 1,234.50 (inglês)
+    elif (re.fullmatch(r"-?\d{1,3}(\.\d{3})+(,\d+)?", bruto) and not (ingles and re.fullmatch(r"-?\d+\.\d+", bruto))) \
+            or re.fullmatch(r"-?\d+,\d+", bruto):
+        # 1.234,50 (português); em inglês, 1.234 é decimal e cai no caso de baixo
         numero = float(bruto.replace(".", "").replace(",", "."))
     elif re.fullmatch(r"-?\d+(\.\d+)?", bruto):
         if tipo == "n" and len(bruto.lstrip("-")) > 1 and bruto.lstrip("-")[0] == "0" \
@@ -280,8 +301,16 @@ ESTILOS = (
 )
 
 
+def _estilos(tabelas: list[tuple[str, list[list[str]]]]) -> str:
+    """Os estilos; em inglês o formato de moeda é $, a não ser que a tabela use R$."""
+    em_reais = any("R$" in c for _, linhas in tabelas for linha in linhas[1:] for c in linha)
+    if idioma.ingles() and not em_reais:
+        return ESTILOS.replace("&quot;R$&quot;", "&quot;$&quot;")
+    return ESTILOS
+
+
 def _nome_aba(titulo: str, n: int, usados: set[str]) -> str:
-    nome = re.sub(r"[\[\]:*?/\\']", " ", titulo).strip()[:28] or f"Planilha{n}"
+    nome = re.sub(r"[\[\]:*?/\\']", " ", titulo).strip()[:28] or trad("Planilha{n}", n=n)
     base, k = nome, 2
     while nome.lower() in usados:
         nome = f"{base[:25]} {k}"
@@ -297,7 +326,7 @@ def nome_seguro(nome: str) -> str:
     nome = re.sub(r"\.xlsx?$", "", nome.strip(), flags=re.I)
     nome = re.sub(r"[^A-Za-z0-9 _-]+", " ", nome)
     nome = re.sub(r"\s+", "-", nome.strip()).strip("-_.")[:60].lower()
-    return nome or "planilha"
+    return nome or ("spreadsheet" if idioma.ingles() else "planilha")
 
 
 def escrever_xlsx(destino: Path, tabelas: list[tuple[str, list[list[str]]]]) -> None:
@@ -330,7 +359,7 @@ def escrever_xlsx(destino: Path, tabelas: list[tuple[str, list[list[str]]]]) -> 
                       f'Target="worksheets/sheet{n}.xml"/>' for n in range(1, len(abas) + 1))
             + f'<Relationship Id="rId{len(abas) + 1}" Type="{ns}officeDocument/2006/relationships/styles" '
               'Target="styles.xml"/></Relationships>'))
-        z.writestr("xl/styles.xml", ESTILOS)
+        z.writestr("xl/styles.xml", _estilos(tabelas))
         for n, (_, linhas) in enumerate(tabelas, 1):
             z.writestr(f"xl/worksheets/sheet{n}.xml", _folha(linhas))
 
@@ -342,14 +371,12 @@ def salvar_da_resposta(resposta: str, pedido: str, pasta: Path) -> tuple[Path, l
     tabelas = [(t, l) for t, l in tabelas_markdown(resposta) if len(l) >= 2]
     if not tabelas:
         return None
-    m = re.search(r"nome d[oe] arquivo\W*[:：]\s*\**`?([^\n`*]+)", resposta, re.I)
+    m = re.search(r"(?:nome d[oe] arquivo|file\s*name)\W*[:：]\s*\**`?([^\n`*]+)", resposta, re.I)
     if m:
         nome = nome_seguro(m.group(1))
     else:
-        palavras = [p for p in re.findall(r"\w{3,}", PEDIDO.sub(" ", pedido))
-                    if p.lower() not in {"crie", "cria", "criar", "faça", "faca", "fazer", "monte",
-                                         "montar", "gere", "gerar", "uma", "para", "com", "por",
-                                         "que", "dos", "das", "meus", "minhas", "favor", "quero"}]
+        vazias = PALAVRAS_FORA_DO_NOME | (PALAVRAS_FORA_DO_NOME_EN if idioma.ingles() else set())
+        palavras = [p for p in re.findall(r"\w{3,}", PEDIDO.sub(" ", pedido)) if p.lower() not in vazias]
         nome = nome_seguro(" ".join(palavras[:4]))
     pasta.mkdir(parents=True, exist_ok=True)
     destino, k = pasta / f"{nome}.xlsx", 2
@@ -357,7 +384,7 @@ def salvar_da_resposta(resposta: str, pedido: str, pasta: Path) -> tuple[Path, l
         destino = pasta / f"{nome}-{k}.xlsx"
         k += 1
     if destino.resolve().parent != pasta.resolve():
-        raise ValueError("caminho fora da pasta de planilhas")
+        raise ValueError(trad("caminho fora da pasta de planilhas"))
     escrever_xlsx(destino, tabelas)
     avisos = [a for _, linhas in tabelas for a in avisos_de_formulas(linhas)]
     return destino, avisos[:6]

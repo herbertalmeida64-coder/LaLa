@@ -26,6 +26,7 @@ from pathlib import Path
 import httpx
 
 import oficina
+from idioma import N_, trad
 
 PASTA = Path(os.environ.get("OPENJARVIS_HOME") or (Path.home() / ".openjarvis"))
 PASTA_RAG = PASTA / "rag"
@@ -125,12 +126,12 @@ def local(t: dict) -> str:
     """Onde fica o trecho, para mostrar: linhas (código), página (PDF) ou planilha (Excel)."""
     ext = Path(t["rel"]).suffix.lower()
     if ext == ".pdf":
-        return f"página {t['ini']}"
+        return trad("página {n}", n=t["ini"])
     if ext in (".xlsx", ".xlsm"):
-        return f"planilha {t['ini']}"
+        return trad("planilha {n}", n=t["ini"])
     if ext in EXT_DOCS:
-        return f"parte {t['ini']}"
-    return f"linhas {t['ini']}–{t['fim']}"
+        return trad("parte {n}", n=t["ini"])
+    return trad("linhas {ini}–{fim}", ini=t["ini"], fim=t["fim"])
 
 
 def documentos_do_projeto(raiz: Path) -> tuple[list[Path], int]:
@@ -221,7 +222,8 @@ def _ler_xlsx(caminho: Path) -> list[tuple[int, str]]:
                     if usados > MAX_TEXTO_DOC:
                         break
             if linhas:
-                # o nome vem pela ordem do workbook; com planilhas reordenadas pode não bater, por isso o número manda
+                # o nome vem pela ordem do workbook; com planilhas reordenadas pode não bater, por isso o número manda.
+                # "Planilha:" fica em português nos dois idiomas: é texto guardado no índice, não mensagem.
                 titulo = titulos[numero - 1] if len(titulos) == len(folhas) else ""
                 partes.append((numero, (f"Planilha: {titulo}\n" if titulo else "") + "\n".join(linhas)))
     return partes
@@ -389,7 +391,8 @@ def indexar(projeto: dict, avisar=None) -> dict:
         db.execute("DELETE FROM arquivos WHERE rel = ?", (rel,))
     for n, (rel, h, caminho) in enumerate(docs_mudados, 1):
         if avisar:
-            avisar(f"Lendo documentos ({n} de {len(docs_mudados)}): {caminho.name[:50]}")
+            avisar(trad("Lendo documentos ({n} de {total}): {nome}", n=n, total=len(docs_mudados),
+                        nome=caminho.name[:50]))
         db.execute("DELETE FROM trechos WHERE rel = ?", (rel,))
         for ini, fim, bloco in cortar_documento(ler_documento(caminho)):
             db.execute("INSERT INTO trechos (rel, ini, fim, texto, modelo, vetor) VALUES (?,?,?,?,'',NULL)",
@@ -415,7 +418,7 @@ def indexar(projeto: dict, avisar=None) -> dict:
         for i in range(0, len(pendentes), LOTE):
             lote = pendentes[i:i + LOTE]
             if avisar:
-                avisar(f"Calculando vetores ({i + len(lote)} de {len(pendentes)})")
+                avisar(trad("Calculando vetores ({feitos} de {total})", feitos=i + len(lote), total=len(pendentes)))
             try:
                 v = _embutir([f"{rel}\n{texto}"[:6000] for _, rel, texto in lote], modelo, gpu=em_massa)
             except (httpx.HTTPError, KeyError, ValueError) as exc:
@@ -550,7 +553,7 @@ def buscar(projeto: dict, consulta: str, quantos: int = 6, modo: str = "auto") -
     return saida
 
 
-INSTRUCAO_TERMOS = (
+INSTRUCAO_TERMOS = N_(
     "Você ajuda a procurar código num projeto. O usuário descreve, em português e sem termos técnicos, uma "
     "alteração que quer. Escreva de 8 a 12 termos de busca que provavelmente aparecem no trecho de código a "
     "alterar: nomes prováveis de classes, funções, constantes e arquivos, em inglês e em português (por exemplo, "
@@ -565,7 +568,7 @@ def expandir(pedido: str, modelo: str, ctx: int = 16384) -> str:
         r = httpx.post(OLLAMA + "/api/chat", timeout=60, trust_env=False, json={
             "model": modelo, "stream": False, "think": False,
             "options": {"temperature": 0, "num_ctx": ctx, "num_predict": 80},
-            "messages": [{"role": "system", "content": INSTRUCAO_TERMOS}, {"role": "user", "content": pedido}]})
+            "messages": [{"role": "system", "content": trad(INSTRUCAO_TERMOS)}, {"role": "user", "content": pedido}]})
         texto = r.json()["message"]["content"]
     except (httpx.HTTPError, KeyError, ValueError):
         return ""
@@ -636,7 +639,7 @@ def candidatos_para_edicao(projeto: dict, pedido: str, modo: str = "fusao", maxi
 
 def estado(projeto: dict) -> str:
     if not existe(projeto):
-        return f"O projeto **{projeto['nome']}** ainda não foi indexado. Use `/indexar`."
+        return trad("O projeto **{nome}** ainda não foi indexado. Use `/indexar`.", nome=projeto["nome"])
     db = sqlite3.connect(_nome_arquivo(projeto))
     arquivos = db.execute("SELECT COUNT(*) FROM arquivos").fetchone()[0]
     trechos = db.execute("SELECT COUNT(*) FROM trechos").fetchone()[0]
@@ -648,31 +651,37 @@ def estado(projeto: dict) -> str:
     except ValueError:
         sem_texto = []
     db.close()
-    tipo = ("palavras + significado" if trechos and com_vetor == trechos else
-            "só palavras (falta o modelo de embeddings ou falta reindexar)")
-    return (f"Índice de **{projeto['nome']}**: {arquivos} arquivos ({documentos} documentos), {trechos} trechos, "
-            f"busca por {tipo}. Atualizado em {quando}." + _aviso_documentos(sem_texto, 0))
+    tipo = (trad("palavras + significado") if trechos and com_vetor == trechos else
+            trad("só palavras (falta o modelo de embeddings ou falta reindexar)"))
+    return (trad("Índice de **{nome}**: {arquivos} arquivos ({documentos} documentos), {trechos} trechos, "
+                 "busca por {tipo}. Atualizado em {quando}.", nome=projeto["nome"], arquivos=arquivos,
+                 documentos=documentos, trechos=trechos, tipo=tipo, quando=quando)
+            + _aviso_documentos(sem_texto, 0))
 
 
 def _aviso_documentos(sem_texto: list[str], fora: int) -> str:
     aviso = ""
     if sem_texto:
-        nomes = ", ".join(f"`{n}`" for n in sem_texto[:8]) + (" e outros" if len(sem_texto) > 8 else "")
-        aviso += (f"\n\n{len(sem_texto)} documento(s) sem texto legível (PDF escaneado, protegido ou vazio) "
-                  f"ficaram de fora: {nomes}.")
+        nomes = ", ".join(f"`{n}`" for n in sem_texto[:8]) + (trad(" e outros") if len(sem_texto) > 8 else "")
+        aviso += trad("\n\n{n} documento(s) sem texto legível (PDF escaneado, protegido ou vazio) "
+                      "ficaram de fora: {nomes}.", n=len(sem_texto), nomes=nomes)
     if fora:
-        aviso += (f"\n\n{fora} arquivo(s) de tipos que não leio (.doc, .xls, .ppt, .dwg...) ou grandes demais "
-                  "não entraram. Salve como .docx, .xlsx ou PDF para eu ler.")
+        aviso += trad("\n\n{fora} arquivo(s) de tipos que não leio (.doc, .xls, .ppt, .dwg...) ou grandes demais "
+                      "não entraram. Salve como .docx, .xlsx ou PDF para eu ler.", fora=fora)
     return aviso
 
 
 def resumo_da_indexacao(projeto: dict, r: dict) -> str:
-    tipo = (f"com vetores de significado ({r['modelo']})" if r["modelo"] and r["com_vetor"] == r["trechos"]
-            else "só por palavras (o modelo de embeddings não está instalado no Ollama)")
-    aviso = f"\n\nO cálculo dos vetores parou no meio ({r['erro']}); rode `/indexar` de novo." if r["erro"] else ""
-    return (f"Índice de **{projeto['nome']}** atualizado em {r['segundos']} s: {r['arquivos']} arquivos, dos quais "
-            f"{r.get('documentos', 0)} documentos ({r['mudados']} novos ou alterados), {r['trechos']} trechos, {tipo}."
-            f"{aviso}{_aviso_documentos(r.get('sem_texto', []), r.get('fora', 0))}")
+    tipo = (trad("com vetores de significado ({modelo})", modelo=r["modelo"])
+            if r["modelo"] and r["com_vetor"] == r["trechos"]
+            else trad("só por palavras (o modelo de embeddings não está instalado no Ollama)"))
+    aviso = (trad("\n\nO cálculo dos vetores parou no meio ({erro}); rode `/indexar` de novo.", erro=r["erro"])
+             if r["erro"] else "")
+    return (trad("Índice de **{nome}** atualizado em {segundos} s: {arquivos} arquivos, dos quais "
+                 "{documentos} documentos ({mudados} novos ou alterados), {trechos} trechos, {tipo}.",
+                 nome=projeto["nome"], segundos=r["segundos"], arquivos=r["arquivos"],
+                 documentos=r.get("documentos", 0), mudados=r["mudados"], trechos=r["trechos"], tipo=tipo)
+            + aviso + _aviso_documentos(r.get("sem_texto", []), r.get("fora", 0)))
 
 
 def pedido_com_motor(pedido: str) -> tuple[str, str] | None:
@@ -684,7 +693,7 @@ def pedido_com_motor(pedido: str) -> tuple[str, str] | None:
 
 
 # ---- comandos sem modelo ---------------------------------------------------------------
-AJUDA = (
+AJUDA = N_(
     "**Busca no código e nos documentos (RAG)**\n\n"
     "- `/indexar` — lê o projeto ativo (código, PDF, Word .docx, Excel .xlsx, CSV) e monta ou atualiza o índice. "
     "Rode de novo quando os arquivos mudarem.\n"
@@ -700,22 +709,22 @@ def comando(pedido: str, canal: str = "pc") -> str | None:
     s = pedido.strip()
     baixo = _sem_acentos(s)
     if baixo in ("/rag", "/buscar", "/explicar", "/consultar"):
-        return AJUDA
+        return trad(AJUDA)
     if not re.match(r"^/(indice|buscar)\b", baixo):
         return None  # /indexar e /explicar demoram ou usam o modelo: são tratados no Motor
     projeto = oficina.projeto_ativo()
     if projeto is None:
-        return "Não há projeto ativo. Veja `/projetos`."
+        return trad("Não há projeto ativo. Veja `/projetos`.")
     if baixo == "/indice":
         return estado(projeto)
     consulta = s.split(None, 1)[1].strip() if len(s.split(None, 1)) > 1 else ""
     if not existe(projeto):
-        return f"O projeto **{projeto['nome']}** ainda não foi indexado. Use `/indexar` primeiro."
+        return trad("O projeto **{nome}** ainda não foi indexado. Use `/indexar` primeiro.", nome=projeto["nome"])
     achados = buscar(projeto, consulta)
     if not achados:
-        return "Não achei nada parecido no índice. Tente outras palavras, ou rode `/indexar` se o código mudou."
-    linhas = [f"**Trechos mais parecidos em {projeto['nome']}**", ""]
+        return trad("Não achei nada parecido no índice. Tente outras palavras, ou rode `/indexar` se o código mudou.")
+    linhas = [trad("**Trechos mais parecidos em {nome}**", nome=projeto["nome"]), ""]
     for n, t in enumerate(achados, 1):
         amostra = next((l.strip() for l in t["texto"].split("\n") if len(l.strip()) > 12 and not l.strip().startswith(("//", "#", "{", "*"))), "")
         linhas.append(f"{n}. `{t['rel']}` {local(t)}\n   `{amostra[:110]}`")
-    return "\n".join(linhas) + "\n\nPara uma resposta com base neles: `/consultar <pergunta>`."
+    return "\n".join(linhas) + trad("\n\nPara uma resposta com base neles: `/consultar <pergunta>`.")

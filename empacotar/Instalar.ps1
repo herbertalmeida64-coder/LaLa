@@ -1,43 +1,52 @@
-# Instalar.ps1 - instala o LaLa (OpenJarvis v1.0.4 + a janela) na pasta onde este arquivo está.
+﻿# Instalar.ps1 - instala o LaLa (OpenJarvis v1.0.4 + a janela) na pasta onde este arquivo está.
 #
 # - Não precisa de administrador, não cria serviço, tarefa agendada nem arranque automático.
 # - Cada passo que baixa ou instala algo mostra o comando e pergunta antes.
 # - Uso:  clique duas vezes em Instalar.cmd      (ou)      .\Instalar.ps1 -SoVerificar
-param([switch]$SoVerificar)
+# - Idioma das mensagens: -Idioma pt ou -Idioma en. Sem ele, segue o idioma do Windows (pt* = português, o resto = inglês).
+#   Só vale para este instalador: o idioma do LaLa é escolhido pela pessoa no primeiro uso.
+param([switch]$SoVerificar, [ValidateSet('pt', 'en')][string]$Idioma)
 
 $ErrorActionPreference = 'Stop'
+if (-not $Idioma) { $Idioma = if ((Get-UICulture).Name -like 'pt*') { 'pt' } else { 'en' } }
 $raiz = $PSScriptRoot
 $fonte = Join-Path $raiz 'OpenJarvis'
 $venvPy = Join-Path $fonte '.venv\Scripts\python.exe'
 $dados = Join-Path $env:USERPROFILE '.openjarvis'
 $modelos = @(
-    @{ nome = 'qwen3.5:9b-q4_K_M';     uso = 'conversa, plano, revisão (principal)' },
-    @{ nome = 'qwen3.5:2b-q4_K_M';     uso = 'Maestro (escolhe o caminho; leve)' },
-    @{ nome = 'qwen2.5-coder:7b';      uso = 'Programador' },
-    @{ nome = 'qwen3-embedding:0.6b';  uso = 'busca por significado nos seus documentos' }
+    @{ nome = 'qwen3.5:9b-q4_K_M';     uso = 'conversa, plano, revisão (principal)';      usoEn = 'chat, planning, review (main)' },
+    @{ nome = 'qwen3.5:2b-q4_K_M';     uso = 'Maestro (escolhe o caminho; leve)';         usoEn = 'Maestro (picks the path; light)' },
+    @{ nome = 'qwen2.5-coder:7b';      uso = 'Programador';                               usoEn = 'Programmer' },
+    @{ nome = 'qwen3-embedding:0.6b';  uso = 'busca por significado nos seus documentos'; usoEn = 'meaning-based search in your documents' }
 )
 
-function Titulo($texto) { Write-Host ''; Write-Host "== $texto ==" -ForegroundColor Cyan }
-function Aviso($texto)  { Write-Host "   $texto" -ForegroundColor Yellow }
-function Certo($texto)  { Write-Host "   OK  $texto" -ForegroundColor Green }
-function Perguntar($texto) { return ((Read-Host "   $texto [s/N]") -match '^(s|sim|y|yes)$') }
-function Mostrar($comando) { Write-Host "   > $comando" -ForegroundColor DarkGray }
+# Msg 'texto em português' 'English text' -> o texto no idioma escolhido. Sem o texto em inglês, vale o mesmo nos dois.
+function Msg($pt, $en) { if ($Idioma -eq 'en' -and $en) { return $en } return $pt }
+function Titulo($pt, $en) { Write-Host ''; Write-Host "== $(Msg $pt $en) ==" -ForegroundColor Cyan }
+function Linha($pt, $en)  { Write-Host (Msg $pt $en) }
+function Aviso($pt, $en)  { Write-Host "   $(Msg $pt $en)" -ForegroundColor Yellow }
+function Certo($pt, $en)  { Write-Host "   OK  $(Msg $pt $en)" -ForegroundColor Green }
+function Perguntar($pt, $en) { return ((Read-Host "   $(Msg $pt $en) $(Msg '[s/N]' '[y/N]')") -match '^(s|sim|y|yes)$') }
+function Mostrar($comando, $en) { Write-Host "   > $(Msg $comando $en)" -ForegroundColor DarkGray }
 
 Write-Host ''
-Write-Host 'LaLa - instalação local' -ForegroundColor White
-Write-Host "Pasta: $raiz"
+Write-Host (Msg 'LaLa - instalação local' 'LaLa - local installation') -ForegroundColor White
+Linha "Pasta: $raiz" "Folder: $raiz"
 if (-not (Test-Path (Join-Path $fonte 'pyproject.toml')) -or -not (Test-Path (Join-Path $raiz 'gui\jarvis_gui.pyw'))) {
-    Aviso 'Não encontro as pastas OpenJarvis e gui ao lado deste arquivo. Extraia o zip inteiro e rode de novo.'
+    Aviso 'Não encontro as pastas OpenJarvis e gui ao lado deste arquivo. Extraia o zip inteiro e rode de novo.' `
+          'Cannot find the OpenJarvis and gui folders next to this file. Extract the whole zip and run it again.'
     exit 1
 }
 if ($raiz.Length -gt 70) {
-    Aviso 'O caminho desta pasta é comprido; o Windows pode falhar ao carregar bibliotecas.'
-    Aviso 'Recomendo mover a pasta para algo curto, como C:\LaLa, antes de instalar.'
-    if (-not (Perguntar 'Continuar mesmo assim?')) { exit 1 }
+    Aviso 'O caminho desta pasta é comprido; o Windows pode falhar ao carregar bibliotecas.' `
+          'This folder path is long; Windows may fail to load libraries.'
+    Aviso 'Recomendo mover a pasta para algo curto, como C:\LaLa, antes de instalar.' `
+          'I recommend moving the folder to a short path, such as C:\LaLa, before installing.'
+    if (-not (Perguntar 'Continuar mesmo assim?' 'Continue anyway?')) { exit 1 }
 }
 
 # ---------------------------------------------------------------- 1. requisitos
-Titulo '1. Requisitos'
+Titulo '1. Requisitos' '1. Requirements'
 $python = $null
 foreach ($tentativa in @(@('py', '-3.12'), @('py', '-3.13'), @('py', '-3.11'), @('python'))) {
     try {
@@ -47,28 +56,35 @@ foreach ($tentativa in @(@('py', '-3.12'), @('py', '-3.13'), @('py', '-3.11'), @
     } catch { }
 }
 if ($python) { Certo "Python: $python" }
-else { Aviso 'Falta o Python 3.10 a 3.13 (recomendado 3.12), com tkinter. Baixe em https://www.python.org/downloads/windows/' }
+else {
+    Aviso 'Falta o Python 3.10 a 3.13 (recomendado 3.12), com tkinter. Baixe em https://www.python.org/downloads/windows/' `
+          'Python 3.10 to 3.13 (3.12 recommended) with tkinter is missing. Download it from https://www.python.org/downloads/windows/'
+}
 
 $uv = Get-Command uv -ErrorAction SilentlyContinue
 if ($uv) { Certo "uv: $($uv.Source)" }
 else {
-    Aviso 'Falta o uv (instalador de pacotes Python). Instale com o comando oficial abaixo e rode este instalador de novo:'
+    Aviso 'Falta o uv (instalador de pacotes Python). Instale com o comando oficial abaixo e rode este instalador de novo:' `
+          'uv (the Python package installer) is missing. Install it with the official command below and run this installer again:'
     Mostrar 'winget install --id astral-sh.uv -e'
 }
 
 $ollama = Get-Command ollama -ErrorAction SilentlyContinue
 if ($ollama) { Certo "Ollama: $($ollama.Source)" }
-else { Aviso 'Falta o Ollama (roda os modelos neste PC). Baixe em https://ollama.com/download e abra-o uma vez.' }
+else {
+    Aviso 'Falta o Ollama (roda os modelos neste PC). Baixe em https://ollama.com/download e abra-o uma vez.' `
+          'Ollama (runs the models on this PC) is missing. Download it from https://ollama.com/download and open it once.'
+}
 
 $gpu = Get-Command nvidia-smi -ErrorAction SilentlyContinue
-if ($gpu) { Certo 'Placa NVIDIA encontrada (as respostas ficam bem mais rápidas com ela).' }
-else { Aviso 'Não achei placa NVIDIA: funciona, mas as respostas serão lentas. Prefira o modelo leve.' }
+if ($gpu) { Certo 'Placa NVIDIA encontrada (as respostas ficam bem mais rápidas com ela).' 'NVIDIA graphics card found (answers are much faster with it).' }
+else { Aviso 'Não achei placa NVIDIA: funciona, mas as respostas serão lentas. Prefira o modelo leve.' 'No NVIDIA graphics card found: it works, but answers will be slow. Prefer the light model.' }
 
-if (-not $python -or -not $uv) { Write-Host ''; Aviso 'Instale o que falta acima e rode de novo.'; exit 1 }
-if ($SoVerificar) { Write-Host ''; Write-Host 'Só verificação: nada foi instalado.'; exit 0 }
+if (-not $python -or -not $uv) { Write-Host ''; Aviso 'Instale o que falta acima e rode de novo.' 'Install what is missing above and run again.'; exit 1 }
+if ($SoVerificar) { Write-Host ''; Linha 'Só verificação: nada foi instalado.' 'Check only: nothing was installed.'; exit 0 }
 
 # ---------------------------------------------------------------- 2. ambiente Python
-Titulo '2. Ambiente Python do LaLa'
+Titulo '2. Ambiente Python do LaLa' '2. LaLa Python environment'
 $pronto = $false
 if (Test-Path $venvPy) {
     # No PowerShell 5, um programa que escreve no canal de erro derruba o script se a preferência for 'Stop'.
@@ -77,31 +93,39 @@ if (Test-Path $venvPy) {
     $pronto = ($LASTEXITCODE -eq 0)
     $ErrorActionPreference = 'Stop'
 }
-if ($pronto) { Certo 'Já está instalado nesta pasta; pulando.' }
+if ($pronto) { Certo 'Já está instalado nesta pasta; pulando.' 'Already installed in this folder; skipping.' }
 else {
-    Write-Host '   Cria a pasta OpenJarvis\.venv e baixa as bibliotecas (pypi.org), cerca de 250 MB.'
-    Write-Host '   As versões são as travadas no arquivo uv.lock; nada é instalado fora desta pasta.'
-    Mostrar "uv sync --frozen --no-dev --python `"$python`"     (dentro de OpenJarvis)"
-    Mostrar 'uv pip install pypdf==7.2.0 cryptography==51.0.0   (leitura de PDF na busca em documentos)'
-    if (-not (Perguntar 'Instalar agora?')) { Aviso 'Instalação cancelada.'; exit 1 }
+    Linha '   Cria a pasta OpenJarvis\.venv e baixa as bibliotecas (pypi.org), cerca de 250 MB.' `
+          '   Creates the OpenJarvis\.venv folder and downloads the libraries (pypi.org), about 250 MB.'
+    Linha '   As versões são as travadas no arquivo uv.lock; nada é instalado fora desta pasta.' `
+          '   The versions are the ones pinned in uv.lock; nothing is installed outside this folder.'
+    Mostrar "uv sync --frozen --no-dev --python `"$python`"     (dentro de OpenJarvis)" `
+            "uv sync --frozen --no-dev --python `"$python`"     (inside OpenJarvis)"
+    Mostrar 'uv pip install pypdf==7.2.0 cryptography==51.0.0   (leitura de PDF na busca em documentos)' `
+            'uv pip install pypdf==7.2.0 cryptography==51.0.0   (PDF reading for document search)'
+    if (-not (Perguntar 'Instalar agora?' 'Install now?')) { Aviso 'Instalação cancelada.' 'Installation canceled.'; exit 1 }
     $env:UV_PYTHON_DOWNLOADS = 'never'
     $env:SETUPTOOLS_SCM_PRETEND_VERSION = '1.0.4'   # o pacote vem sem a pasta .git; a versão é informada aqui
     Push-Location $fonte
     try {
         & uv sync --frozen --no-dev --python $python
-        if ($LASTEXITCODE -ne 0) { throw 'O uv sync falhou; veja a mensagem acima.' }
+        if ($LASTEXITCODE -ne 0) { throw (Msg 'O uv sync falhou; veja a mensagem acima.' 'uv sync failed; see the message above.') }
         & uv pip install --python $venvPy 'pypdf==7.2.0' 'cryptography==51.0.0'
-        if ($LASTEXITCODE -ne 0) { throw 'A instalação do pypdf/cryptography falhou.' }
+        if ($LASTEXITCODE -ne 0) { throw (Msg 'A instalação do pypdf/cryptography falhou.' 'Installing pypdf/cryptography failed.') }
     } finally { Pop-Location }
-    & $venvPy -c "import openjarvis; print('   openjarvis importado de', openjarvis.__file__)"
-    if ($LASTEXITCODE -ne 0) { throw 'O ambiente foi criado, mas o openjarvis não importa.' }
-    Certo 'Ambiente pronto.'
+    $importado = Msg 'openjarvis importado de' 'openjarvis imported from'
+    & $venvPy -c "import openjarvis; print('   $importado', openjarvis.__file__)"
+    if ($LASTEXITCODE -ne 0) { throw (Msg 'O ambiente foi criado, mas o openjarvis não importa.' 'The environment was created, but openjarvis does not import.') }
+    Certo 'Ambiente pronto.' 'Environment ready.'
 }
 
 # ---------------------------------------------------------------- 3. configuração
-Titulo '3. Configuração (telemetria desligada, só 127.0.0.1)'
+Titulo '3. Configuração (telemetria desligada, só 127.0.0.1)' '3. Configuration (telemetry off, 127.0.0.1 only)'
 $config = Join-Path $dados 'config.toml'
-if (Test-Path $config) { Certo "Já existe $config; não mexi. Confira se tem [analytics] enabled = false." }
+if (Test-Path $config) {
+    Certo "Já existe $config; não mexi. Confira se tem [analytics] enabled = false." `
+          "$config already exists; left it unchanged. Check that it has [analytics] enabled = false."
+}
 else {
     New-Item -ItemType Directory -Force $dados | Out-Null
     $texto = @'
@@ -138,52 +162,68 @@ auto_sync = false
 sandbox_dangerous = true
 '@
     [System.IO.File]::WriteAllText($config, $texto, (New-Object System.Text.UTF8Encoding($false)))
-    Certo "Criado $config"
+    Certo "Criado $config" "Created $config"
 }
 
 # ---------------------------------------------------------------- 4. modelos
-Titulo '4. Modelos de linguagem (Ollama)'
-if (-not $ollama) { Aviso 'Sem o Ollama não dá para baixar modelos. Instale-o e rode este instalador de novo.' }
+Titulo '4. Modelos de linguagem (Ollama)' '4. Language models (Ollama)'
+if (-not $ollama) {
+    Aviso 'Sem o Ollama não dá para baixar modelos. Instale-o e rode este instalador de novo.' `
+          'Without Ollama the models cannot be downloaded. Install it and run this installer again.'
+}
 else {
     $instalados = ''
     try { $instalados = (& ollama list 2>$null | Out-String) } catch { }
-    if (-not $instalados) { Aviso 'O Ollama não respondeu. Abra o Ollama e rode este instalador de novo para baixar os modelos.' }
+    if (-not $instalados) {
+        Aviso 'O Ollama não respondeu. Abra o Ollama e rode este instalador de novo para baixar os modelos.' `
+              'Ollama did not respond. Open Ollama and run this installer again to download the models.'
+    }
     else {
         $faltam = @($modelos | Where-Object { $instalados -notmatch [regex]::Escape($_.nome) })
-        if (-not $faltam) { Certo 'Os quatro modelos já estão instalados.' }
+        if (-not $faltam) { Certo 'Os quatro modelos já estão instalados.' 'All four models are already installed.' }
         else {
-            Write-Host '   Faltam estes modelos (somam cerca de 13 GB; pedem uns 8 GB de memória de vídeo para rodar bem):'
-            foreach ($m in $faltam) { Write-Host ("     {0,-24} {1}" -f $m.nome, $m.uso) }
+            Linha '   Faltam estes modelos (somam cerca de 13 GB; pedem uns 8 GB de memória de vídeo para rodar bem):' `
+                  '   These models are missing (about 13 GB in total; they need about 8 GB of video memory to run well):'
+            foreach ($m in $faltam) { Write-Host ("     {0,-24} {1}" -f $m.nome, (Msg $m.uso $m.usoEn)) }
             foreach ($m in $faltam) { Mostrar "ollama pull $($m.nome)" }
-            if (Perguntar 'Baixar agora? (pode demorar)') {
+            if (Perguntar 'Baixar agora? (pode demorar)' 'Download now? (this may take a while)') {
                 foreach ($m in $faltam) {
                     & ollama pull $m.nome
-                    if ($LASTEXITCODE -ne 0) { Aviso "Não consegui baixar $($m.nome); tente depois: ollama pull $($m.nome)" }
+                    if ($LASTEXITCODE -ne 0) {
+                        Aviso "Não consegui baixar $($m.nome); tente depois: ollama pull $($m.nome)" `
+                              "Could not download $($m.nome); try again later: ollama pull $($m.nome)"
+                    }
                 }
-            } else { Aviso 'Sem os modelos o LaLa abre, mas não responde. Baixe depois com os comandos acima.' }
+            } else {
+                Aviso 'Sem os modelos o LaLa abre, mas não responde. Baixe depois com os comandos acima.' `
+                      'Without the models LaLa opens but does not answer. Download them later with the commands above.'
+            }
         }
     }
 }
 
 # ---------------------------------------------------------------- 5. voz (opcional)
-Titulo '5. Voz: ouvir as respostas e falar pelo microfone (opcional)'
+Titulo '5. Voz: ouvir as respostas e falar pelo microfone (opcional)' '5. Voice: hear the answers and speak through the microphone (optional)'
 $voz = Join-Path $dados 'voz'
 $libs = Join-Path $voz 'libs'
 $temVoz = (Test-Path (Join-Path $voz 'pt_BR-faber-medium.onnx')) -and (Test-Path (Join-Path $voz 'whisper-small\model.bin')) -and (Test-Path (Join-Path $libs 'piper'))
-if ($temVoz) { Certo 'Voz já instalada; pulando.' }
+if ($temVoz) { Certo 'Voz já instalada; pulando.' 'Voice already installed; skipping.' }
 else {
-    Write-Host '   Baixa cerca de 800 MB: bibliotecas (pypi.org) e dois modelos (huggingface.co):'
-    Write-Host '     voz brasileira "Faber" do Piper (60 MB) e transcrição Whisper "small" (485 MB).'
-    Write-Host "   Tudo vai para $voz e roda só neste PC."
+    Linha '   Baixa cerca de 800 MB: bibliotecas (pypi.org) e dois modelos (huggingface.co):' `
+          '   Downloads about 800 MB: libraries (pypi.org) and two models (huggingface.co):'
+    Linha '     voz brasileira "Faber" do Piper (60 MB) e transcrição Whisper "small" (485 MB).' `
+          '     the Brazilian Portuguese Piper voice "Faber" (60 MB) and the Whisper "small" transcription model (485 MB).'
+    Linha "   Tudo vai para $voz e roda só neste PC." "   Everything goes to $voz and runs only on this PC."
     Mostrar "uv pip install --target `"$libs`" --no-deps onnxruntime piper-tts faster-whisper ctranslate2 tokenizers av huggingface-hub sounddevice cffi pycparser"
-    Mostrar 'uv pip install kokoro-onnx==0.6.1     (traz as dependências que essas bibliotecas usam)'
-    if (Perguntar 'Instalar a voz agora?') {
+    Mostrar 'uv pip install kokoro-onnx==0.6.1     (traz as dependências que essas bibliotecas usam)' `
+            'uv pip install kokoro-onnx==0.6.1     (brings in the dependencies those libraries use)'
+    if (Perguntar 'Instalar a voz agora?' 'Install the voice now?') {
         New-Item -ItemType Directory -Force $libs, (Join-Path $voz 'whisper-small') | Out-Null
         & uv pip install --python $venvPy 'kokoro-onnx==0.6.1'
         & uv pip install --python $venvPy --target $libs --no-deps 'onnxruntime==1.32.0' 'piper-tts==1.8.0' `
             'faster-whisper==1.2.1' 'ctranslate2==4.9.1' 'tokenizers==0.23.3' 'av==19.0.2' 'huggingface-hub==2.5.0' `
             'sounddevice==0.5.6' 'cffi==2.1.1' 'pycparser==3.12'
-        if ($LASTEXITCODE -ne 0) { Aviso 'As bibliotecas de voz falharam; o resto do LaLa funciona sem elas.' }
+        if ($LASTEXITCODE -ne 0) { Aviso 'As bibliotecas de voz falharam; o resto do LaLa funciona sem elas.' 'The voice libraries failed; the rest of LaLa works without them.' }
         $baixar = @(
             @{ de = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx';      para = 'pt_BR-faber-medium.onnx' },
             @{ de = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx.json'; para = 'pt_BR-faber-medium.onnx.json' },
@@ -196,18 +236,52 @@ else {
         foreach ($b in $baixar) {
             $destino = Join-Path $voz $b.para
             if (Test-Path $destino) { continue }
-            Write-Host "   baixando $($b.para) ..."
+            Linha "   baixando $($b.para) ..." "   downloading $($b.para) ..."
             try { Invoke-WebRequest -UseBasicParsing -Uri $b.de -OutFile $destino }
-            catch { Aviso "Falhou: $($b.de)"; if (Test-Path $destino) { Remove-Item $destino } }
+            catch { Aviso "Falhou: $($b.de)" "Failed: $($b.de)"; if (Test-Path $destino) { Remove-Item $destino } }
         }
-        Certo 'Voz instalada. Na janela: clique em Ouvir, F2 para falar, F3 para conversa contínua.'
-    } else { Aviso 'Sem voz por enquanto. Rode este instalador de novo quando quiser instalá-la.' }
+        Certo 'Voz instalada. Na janela: clique em Ouvir, F2 para falar, F3 para conversa contínua.' `
+              'Voice installed. In the window: click Listen, F2 to speak, F3 for continuous conversation.'
+    } else {
+        Aviso 'Sem voz por enquanto. Rode este instalador de novo quando quiser instalá-la.' `
+              'No voice for now. Run this installer again whenever you want to install it.'
+    }
+}
+# Voz em inglês (opcional): só o modelo; as bibliotecas são as mesmas da voz brasileira.
+# LJ Speech: conjunto de dados de domínio público, treinada do zero (cartão do modelo em rhasspy/piper-voices).
+$vozEn = Join-Path $voz 'en_US-ljspeech-medium.onnx'
+$hashVozEn = '6F52A751E2349ABE7A76735EB09DC1875298C77EA2342FFD2FEF79FF81B87F22'
+if (Test-Path $vozEn) { Certo 'Voz em inglês já instalada; pulando.' 'English voice already installed; skipping.' }
+elseif (Test-Path (Join-Path $libs 'piper')) {
+    Linha '   Voz em inglês, para ler as respostas com o LaLa em inglês: "LJ Speech" do Piper (64 MB, huggingface.co).' `
+          '   English voice, to read answers aloud when LaLa is in English: Piper "LJ Speech" (64 MB, huggingface.co).'
+    $baseEn = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/medium'
+    Mostrar "Invoke-WebRequest $baseEn/en_US-ljspeech-medium.onnx"
+    Mostrar "Invoke-WebRequest $baseEn/en_US-ljspeech-medium.onnx.json"
+    if (Perguntar 'Baixar a voz em inglês?' 'Download the English voice?') {
+        $ProgressPreference = 'SilentlyContinue'
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri "$baseEn/en_US-ljspeech-medium.onnx.json" -OutFile "$vozEn.json"
+            Invoke-WebRequest -UseBasicParsing -Uri "$baseEn/en_US-ljspeech-medium.onnx" -OutFile "$vozEn.baixando"
+            if ((Get-FileHash "$vozEn.baixando" -Algorithm SHA256).Hash -eq $hashVozEn) {
+                Move-Item "$vozEn.baixando" $vozEn
+                Certo 'Voz em inglês instalada.' 'English voice installed.'
+            } else {
+                Remove-Item "$vozEn.baixando", "$vozEn.json" -ErrorAction SilentlyContinue
+                Aviso 'A voz em inglês baixada não confere com o original; nada foi instalado.' `
+                      'The downloaded English voice does not match the original; nothing was installed.'
+            }
+        } catch {
+            Remove-Item "$vozEn.baixando", "$vozEn.json" -ErrorAction SilentlyContinue
+            Aviso "Falhou: $baseEn" "Failed: $baseEn"
+        }
+    }
 }
 
 # ---------------------------------------------------------------- 6. atalho
-Titulo '6. Atalho na área de trabalho'
+Titulo '6. Atalho na área de trabalho' '6. Desktop shortcut'
 $atalho = Join-Path ([Environment]::GetFolderPath('Desktop')) 'LaLa.lnk'
-if (Perguntar "Criar ou atualizar o atalho $atalho ?") {
+if (Perguntar "Criar ou atualizar o atalho $atalho ?" "Create or update the shortcut $atalho ?") {
     $sh = New-Object -ComObject WScript.Shell
     $l = $sh.CreateShortcut($atalho)
     $l.TargetPath = Join-Path $fonte '.venv\Scripts\pythonw.exe'
@@ -215,11 +289,16 @@ if (Perguntar "Criar ou atualizar o atalho $atalho ?") {
     $l.WorkingDirectory = $raiz
     $l.IconLocation = Join-Path $raiz 'gui\jarvis.ico'
     $l.Save()
-    Certo 'Atalho criado.'
+    Certo 'Atalho criado.' 'Shortcut created.'
 }
 
-Titulo 'Pronto'
-Write-Host '   Abra pelo atalho "LaLa" ou pelo arquivo "Abrir LaLa.cmd" desta pasta.'
-Write-Host '   Dentro da janela, /ajuda lista os comandos e Ctrl + vírgula abre as Configurações.'
-Write-Host '   Se mover esta pasta depois, rode o instalador de novo (o ambiente guarda o caminho).'
+Titulo 'Pronto' 'Done'
+Linha '   Abra pelo atalho "LaLa" ou pelo arquivo "Abrir LaLa.cmd" desta pasta.' `
+      '   Open it from the "LaLa" shortcut or from the "Abrir LaLa.cmd" file in this folder.'
+Linha '   Na primeira vez, o LaLa pergunta o idioma (Português ou English); dá para trocar depois nas Configurações.' `
+      '   The first time, LaLa asks which language to use (Português or English); you can change it later in Settings.'
+Linha '   Dentro da janela, /ajuda lista os comandos e Ctrl + vírgula abre as Configurações.' `
+      '   In the window, /help lists the commands and Ctrl + comma opens Settings.'
+Linha '   Se mover esta pasta depois, rode o instalador de novo (o ambiente guarda o caminho).' `
+      '   If you move this folder later, run the installer again (the environment stores the path).'
 Write-Host ''

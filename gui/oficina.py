@@ -27,6 +27,8 @@ import time
 import unicodedata
 from pathlib import Path
 
+from idioma import N_, trad
+
 PASTA = Path(os.environ.get("OPENJARVIS_HOME") or (Path.home() / ".openjarvis"))
 ARQUIVO_PROJETOS = PASTA / "projetos.json"
 PASTA_OFICINA = PASTA / "oficina"
@@ -222,13 +224,15 @@ def localizar(raiz: Path, pedido: str, maximo: int = 3) -> list[dict]:
 
 
 # ---- arquiteto: para pedidos de "criar algo novo", decidir onde mexer olhando o mapa ------------
-INSTRUCAO_ARQUITETO = """Você é o arquiteto de um projeto de software que já existe. Recebe um pedido e o mapa dos arquivos.
+# As instruções para o modelo ficam em _INSTRUCAO_*; a janela lê oficina.INSTRUCAO_* e recebe o texto
+# já no idioma atual (ver __getattr__ mais abaixo). Chaves JSON e marcadores SEARCH/REPLACE não mudam.
+_INSTRUCAO_ARQUITETO = N_("""Você é o arquiteto de um projeto de software que já existe. Recebe um pedido e o mapa dos arquivos.
 Decida ONDE mexer, com o mínimo de arquivos. Responda SOMENTE com um objeto JSON:
 {"alterar": ["até 2 caminhos EXISTENTES, copiados exatamente do mapa, que precisam mudar para o que for criado ficar acessível (ex.: o arquivo de rotas e o do menu ou da tela onde a opção aparece). Não inclua arquivos só por precaução."],
  "criar": ["no máximo 1 arquivo NOVO, numa pasta coerente com as que já existem e com o mesmo padrão de nomes. Se o pedido é uma tela, opção ou página nova, o arquivo novo é o da TELA (o que o usuário vê), não um repositório nem um modelo de dados."],
  "exemplo": "um arquivo EXISTENTE e pequeno, parecido com o que vai ser criado, para servir de modelo de estilo (ou vazio)",
  "termos": ["até 6 identificadores ou palavras que devem existir nos arquivos a alterar, para achar o ponto certo (ex.: GoRoute, routes, menu)"]}
-Não escolha arquivos de tradução gerados, de teste ou de configuração se não for preciso. Não explique nada fora do JSON."""
+Não escolha arquivos de tradução gerados, de teste ou de configuração se não for preciso. Não explique nada fora do JSON.""")
 
 
 def quer_criar_algo(pedido: str) -> bool:
@@ -252,10 +256,10 @@ def mapa_do_projeto(raiz: Path, limite: int = 230) -> str:
         cabeca = bruto[:1500].decode("utf-8", errors="replace")
         m = (re.search(r"O QUE FAZ:\s*(.+)", cabeca) or re.search(r"^\s*(?:///|//!|\"\"\"|#:)\s*(\w.{12,})", cabeca, re.M))
         descricao = (" — " + " ".join(m.group(1).split())[:80]) if m else ""
-        itens.append((rel, f"{bruto.count(b'\n') + 1} linhas{descricao}"))
+        itens.append((rel, trad("{n} linhas{descricao}", n=bruto.count(b"\n") + 1, descricao=descricao)))
     itens.sort()
     return "\n".join(f"{rel} ({n})" for rel, n in itens[:limite]) + (
-        f"\n(... e mais {len(itens) - limite} arquivos)" if len(itens) > limite else "")
+        trad("\n(... e mais {n} arquivos)", n=len(itens) - limite) if len(itens) > limite else "")
 
 
 def interpretar_plano(resposta: str, raiz: Path) -> dict | None:
@@ -312,7 +316,7 @@ def candidatos_do_plano(raiz: Path, plano: dict, pedido: str) -> list[dict]:
 
 
 # ---- criar um arquivo novo: etapa separada, validada sozinha antes de ligar ao resto -----------
-INSTRUCAO_NOVO = """Você é um programador sênior. Escreva UM arquivo novo e completo para um projeto que já existe.
+_INSTRUCAO_NOVO = N_("""Você é um programador sênior. Escreva UM arquivo novo e completo para um projeto que já existe.
 
 Regras:
 - Responda SOMENTE com o conteúdo do arquivo, dentro de um único bloco de código. Sem explicações.
@@ -326,7 +330,7 @@ Regras:
 - A tela tem de FUNCIONAR de verdade, não só aparecer: se há escolhas, use um StatefulWidget, guarde a escolha com
   `setState` e mostre o resultado (por exemplo, quantas respostas certas). Nada de botões sem ação nem funções vazias.
 - Conteúdo dentro de `SingleChildScrollView` ou `ListView`, para caber em telas pequenas.
-- Cuidado com índices: nunca use o índice de uma lista para percorrer outra de tamanho diferente."""
+- Cuidado com índices: nunca use o índice de uma lista para percorrer outra de tamanho diferente.""")
 
 
 def escolher_exemplo(raiz: Path, rel_novo: str, plano: dict) -> Path | None:
@@ -363,13 +367,16 @@ def codigo_de_enfeite(conteudo: str) -> list[str]:
     achados = []
     vazios = len(re.findall(r"\bon[A-Z]\w*\s*:\s*\(\s*\w*\s*\)\s*(?:\{\s*\}|=>\s*\{\s*\})", conteudo))
     if vazios:
-        achados.append(f"há {vazios} botões ou toques sem ação (por exemplo `onPressed: () {{}}`): cada um tem de "
-                       "fazer algo de verdade com `setState` (guardar a escolha, mostrar se acertou, avançar)")
+        achados.append(trad("há {vazios} botões ou toques sem ação (por exemplo `onPressed: () {{}}`): cada um tem "
+                            "de fazer algo de verdade com `setState` (guardar a escolha, mostrar se acertou, avançar)",
+                            vazios=vazios))
     ocas = re.findall(r"\b(?:void|Future<void>)\s+(\w+)\s*\([^)]*\)\s*(?:async\s*)?\{\s*(?://[^\n]*\s*)*\}", conteudo)
     if ocas:
-        achados.append("funções sem nada dentro: " + ", ".join(ocas[:4]) + ". Implemente-as ou tire-as")
-    if re.search(r"//.*\b(TODO|FIXME|aqui voc[eê] pode|adicione a l[óo]gica|implementar depois|a implementar)\b", conteudo, re.I):
-        achados.append("há comentários do tipo 'faça depois' no lugar do código: escreva o código")
+        achados.append(trad("funções sem nada dentro: {nomes}. Implemente-as ou tire-as", nomes=", ".join(ocas[:4])))
+    # (os padrões de comentário abaixo aceitam português e inglês: são vocabulário de busca, não mensagem)
+    if re.search(r"//.*\b(TODO|FIXME|aqui voc[eê] pode|adicione a l[óo]gica|implementar depois|a implementar|"
+                 r"add (?:your )?logic|implement later|to be implemented)\b", conteudo, re.I):
+        achados.append(trad("há comentários do tipo 'faça depois' no lugar do código: escreva o código"))
     return achados
 
 
@@ -379,7 +386,7 @@ def verificar_arquivo_novo(projeto: dict, rel: str, conteudo: str) -> list[str]:
 
     raiz = Path(projeto["caminho"])
     item = {"rel": rel, "antes": "", "depois": conteudo, "cod": "utf-8", "fim": "\n", "novo": True, "hash": ""}
-    problemas = [f"importa '{a}', um arquivo que não existe no projeto"
+    problemas = [trad("importa '{alvo}', um arquivo que não existe no projeto", alvo=a)
                  for a in imports_inexistentes(rel, conteudo, raiz, {rel})]
     problemas += codigo_de_enfeite(conteudo)
     temporaria = Path(tempfile.mkdtemp(prefix="oficina_novo_"))
@@ -388,13 +395,13 @@ def verificar_arquivo_novo(projeto: dict, rel: str, conteudo: str) -> list[str]:
         gravar_texto(copia, conteudo, "utf-8", "\n")
         problemas += verificar(rel, "", conteudo, copia)
         if rel.lower().endswith(".dart"):
-            problemas += ["analisador do Dart: " + e for e in analisar_dart(raiz, temporaria, [item])]
+            problemas += [trad("analisador do Dart: {erro}", erro=e) for e in analisar_dart(raiz, temporaria, [item])]
             if not problemas:  # compila: agora abre-se a tela de verdade e toca-se nos botões
                 problemas += testar_tela_flutter(raiz, temporaria, item)
     finally:
         shutil.rmtree(temporaria, ignore_errors=True)
     if len(conteudo.strip().splitlines()) < 8:
-        problemas.append("o arquivo veio quase vazio")
+        problemas.append(trad("o arquivo veio quase vazio"))
     return problemas
 
 
@@ -470,7 +477,8 @@ def trecho_para_modelo(candidato: dict, sobra: int) -> str:
     texto, _, _ = ler_texto(candidato["caminho"])
     linhas = texto.split("\n")
     if len(linhas) <= LINHAS_INTEIRO and len(texto) <= sobra:
-        return f"### {candidato['rel']} (arquivo inteiro, {len(linhas)} linhas)\n```\n{texto}\n```"
+        inteiro = trad(" (arquivo inteiro, {n} linhas)", n=len(linhas))
+        return f"### {candidato['rel']}{inteiro}\n```\n{texto}\n```"
     # As linhas "prioritárias" (vindas do índice por significado) entram primeiro; as outras
     # só se sobrar espaço. Assim o trecho mais relevante nunca é cortado por vir no fim do arquivo.
     marcas = list(dict.fromkeys(list(candidato.get("prioritarias") or []) + list(candidato["linhas"] or [0])))
@@ -496,13 +504,15 @@ def trecho_para_modelo(candidato: dict, sobra: int) -> str:
         bloco = "\n".join(linhas[ini:fim])
         if usado + len(bloco) > sobra and partes:
             break
-        partes.append(f"(linhas {ini + 1} a {fim} de {len(linhas)})\n```\n{bloco[:sobra]}\n```")
+        faixa = trad("(linhas {ini} a {fim} de {total})", ini=ini + 1, fim=fim, total=len(linhas))
+        partes.append(f"{faixa}\n```\n{bloco[:sobra]}\n```")
         usado += len(bloco)
-    return f"### {candidato['rel']} (trechos; o arquivo tem {len(linhas)} linhas)\n" + "\n".join(partes)
+    trechos = trad(" (trechos; o arquivo tem {n} linhas)", n=len(linhas))
+    return f"### {candidato['rel']}{trechos}\n" + "\n".join(partes)
 
 
 # ---- o pedido ao modelo e os blocos de edição -----------------------------------------
-INSTRUCAO = """Você é um programador sênior fazendo uma alteração pequena e segura num projeto que já existe.
+_INSTRUCAO = N_("""Você é um programador sênior fazendo uma alteração pequena e segura num projeto que já existe.
 
 Regras:
 - Altere o MÍNIMO necessário. Não reescreva o arquivo, não reformate, não renomeie o que não foi pedido.
@@ -535,14 +545,30 @@ src/modelos/cliente.ts
   Dados fictícios ou de exemplo ficam numa lista constante dentro do próprio arquivo novo, com os textos escritos direto.
 - Se houver um "arquivo de exemplo", ele é só modelo de estilo: imite a estrutura e os imports dele, não o altere.
 - Depois dos blocos, explique em 2 ou 3 linhas, em português do Brasil, o que mudou e o que testar.
-- Se o pedido não puder ser feito com segurança só com os trechos mostrados, não escreva blocos: explique o que falta."""
+- Se o pedido não puder ser feito com segurança só com os trechos mostrados, não escreva blocos: explique o que falta.""")
 
-INSTRUCAO_REVISOR = """Você revisa uma alteração de código feita por outro programador.
+# A resposta do revisor é lida pela janela: a palavra FALTA fica igual nos dois idiomas.
+_INSTRUCAO_REVISOR = N_("""Você revisa uma alteração de código feita por outro programador.
 Compare o pedido do usuário com o diff. Verifique item por item se TUDO o que o pedido pede aparece nas linhas com "+", e se a alteração não fez nada além do pedido.
 Responda SOMENTE com uma linha:
 - "OK" se o diff cumpre o pedido inteiro; ou
 - "FALTA: <o que falta ou está errado, em uma frase curta>".
-Não seja exigente com estilo nem com a forma de implementar: só aponte o que o pedido pede e não foi feito, ou o que foi feito sem ser pedido."""
+Não seja exigente com estilo nem com a forma de implementar: só aponte o que o pedido pede e não foi feito, ou o que foi feito sem ser pedido.""")
+
+_INSTRUCOES_MODELO = {"INSTRUCAO_ARQUITETO": _INSTRUCAO_ARQUITETO, "INSTRUCAO_NOVO": _INSTRUCAO_NOVO,
+                      "INSTRUCAO": _INSTRUCAO, "INSTRUCAO_REVISOR": _INSTRUCAO_REVISOR}
+
+
+def instrucao(nome: str) -> str:
+    """Instrução para o modelo no idioma atual: "INSTRUCAO", "INSTRUCAO_ARQUITETO", "INSTRUCAO_NOVO" ou "INSTRUCAO_REVISOR"."""
+    return trad(_INSTRUCOES_MODELO[nome])
+
+
+def __getattr__(nome: str) -> str:
+    """oficina.INSTRUCAO (e as outras) traduzida na hora do uso: a janela continua lendo os mesmos nomes."""
+    if nome in _INSTRUCOES_MODELO:
+        return instrucao(nome)
+    raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
 
 RE_BLOCO = re.compile(
     r"(?:^|\n)[ \t]*(?:#+\s*|\*\*|`)?(?P<arq>[^\n`*<>]{1,180}?)(?:\*\*|`)?[ \t]*:?[ \t]*\n(?:```[\w+-]*\n)?"
@@ -581,12 +607,12 @@ def explicacao(resposta: str) -> str:
 def _aplicar_bloco(texto: str, busca: str, troca: str) -> tuple[str | None, str]:
     """Devolve (texto novo, "") ou (None, motivo)."""
     if busca.strip() == "":
-        return None, "bloco com SEARCH vazio num arquivo que já existe"
+        return None, trad("bloco com SEARCH vazio num arquivo que já existe")
     n = texto.count(busca)
     if n == 1:
         return texto.replace(busca, troca, 1), ""
     if n > 1:
-        return None, f"o trecho SEARCH aparece {n} vezes no arquivo; precisa de mais contexto para ser único"
+        return None, trad("o trecho SEARCH aparece {n} vezes no arquivo; precisa de mais contexto para ser único", n=n)
     # tolerância: espaços no fim das linhas e indentação diferente (o modelo costuma errar só isso)
     linhas, alvo = texto.split("\n"), [l.strip() for l in busca.split("\n")]
     while alvo and alvo[-1] == "":
@@ -594,11 +620,11 @@ def _aplicar_bloco(texto: str, busca: str, troca: str) -> tuple[str | None, str]
     while alvo and alvo[0] == "":
         alvo.pop(0)
     if not alvo:
-        return None, "trecho SEARCH vazio"
+        return None, trad("trecho SEARCH vazio")
     limpas = [l.strip() for l in linhas]
     achados = [i for i in range(len(limpas) - len(alvo) + 1) if limpas[i:i + len(alvo)] == alvo]
     if len(achados) > 1:
-        return None, f"o trecho SEARCH aparece {len(achados)} vezes; precisa de mais contexto"
+        return None, trad("o trecho SEARCH aparece {n} vezes; precisa de mais contexto", n=len(achados))
     if not achados:
         # última tolerância: o modelo copiou quase certo (um espaço, uma aspa). Só vale se houver
         # UM lugar muito parecido e nenhum outro perto disso.
@@ -611,10 +637,10 @@ def _aplicar_bloco(texto: str, busca: str, troca: str) -> tuple[str | None, str]
             dica = ""
             if notas and notas[0][0] >= 0.55:
                 j = notas[0][1]
-                dica = (" O trecho mais parecido que existe no arquivo é:\n"
+                dica = (trad(" O trecho mais parecido que existe no arquivo é:\n")
                         + "\n".join(linhas[j:j + min(len(alvo), 12)]))
-            return None, (f"o trecho SEARCH que começa com \"{primeira}\" não existe no arquivo "
-                          "(tem de ser copiado exatamente como está)." + dica)
+            return None, (trad("o trecho SEARCH que começa com \"{primeira}\" não existe no arquivo "
+                               "(tem de ser copiado exatamente como está).", primeira=primeira) + dica)
     i = achados[0]
     # O SEARCH não era cópia exata. Para não levar para o arquivo os erros de cópia do modelo,
     # aplica-se só a DIFERENÇA entre o SEARCH e o REPLACE dele: as linhas que ele não mudou
@@ -703,31 +729,33 @@ def verificar(rel: str, antes: str, depois: str, copia: Path) -> list[str]:
         try:
             ast.parse(depois)
         except SyntaxError as exc:
-            problemas.append(f"erro de sintaxe Python na linha {exc.lineno}: {exc.msg}")
+            problemas.append(trad("erro de sintaxe Python na linha {linha}: {msg}", linha=exc.lineno, msg=exc.msg))
     elif ext == ".json":
         try:
             json.loads(depois)
         except ValueError as exc:
-            problemas.append(f"JSON inválido: {exc}")
+            problemas.append(trad("JSON inválido: {erro}", erro=exc))
     elif ext in (".js", ".mjs", ".cjs") and shutil.which("node"):
         r = subprocess.run(["node", "--check", str(copia)], capture_output=True, text=True, timeout=30,
                            creationflags=0x08000000)
         if r.returncode != 0:
-            problemas.append("erro de sintaxe JavaScript: " + (r.stderr.strip().splitlines() or ["?"])[-1][:200])
+            problemas.append(trad("erro de sintaxe JavaScript: {erro}",
+                                  erro=(r.stderr.strip().splitlines() or ["?"])[-1][:200]))
     elif ext == ".dart" and _dart():
         r = subprocess.run([_dart(), "format", "--output=none", str(copia)], capture_output=True, text=True,
                            timeout=60, creationflags=0x08000000)
         if r.returncode != 0:
-            problemas.append("erro de sintaxe Dart: " + (r.stdout + r.stderr).strip()[:300])
+            problemas.append(trad("erro de sintaxe Dart: {erro}", erro=(r.stdout + r.stderr).strip()[:300]))
     # (num arquivo novo não há "antes" para comparar: uma unit Pascal termina com um 'end.' a mais)
     if antes.strip() and ext not in (".md", ".txt", ".json", ".yaml", ".yml", ".html", ".htm", ".xml", ".css", ".scss", ".py"):
         a, d = _equilibrio(antes, ext), _equilibrio(depois, ext)
         for chave in a:
             if a[chave] != d[chave]:
-                problemas.append(f"o equilíbrio de {chave} mudou ({a[chave]:+d} para {d[chave]:+d}): "
-                                 "provavelmente ficou um bloco aberto ou fechado a mais")
+                problemas.append(trad("o equilíbrio de {chave} mudou ({antes} para {depois}): "
+                                      "provavelmente ficou um bloco aberto ou fechado a mais",
+                                      chave=chave, antes=f"{a[chave]:+d}", depois=f"{d[chave]:+d}"))
     if ext in PASCAL and re.search(r"\bend\.\s*$", antes.strip(), re.I) and not re.search(r"\bend\.\s*$", depois.strip(), re.I):
-        problemas.append("o arquivo deixou de terminar com 'end.'")
+        problemas.append(trad("o arquivo deixou de terminar com 'end.'"))
     if ext in PASCAL:
         def corpos_na_interface(texto: str) -> int:
             m = re.search(r"^\s*interface\b(.*?)^\s*implementation\b", texto, re.S | re.M | re.I)
@@ -741,14 +769,14 @@ def verificar(rel: str, antes: str, depois: str, copia: Path) -> list[str]:
             return [n for n in soltas if not re.search(r"\b(?:function|procedure)\s+" + n + r"\b", m.group(2), re.I)]
 
         if corpos_na_interface(depois) > corpos_na_interface(antes):
-            problemas.append("há código com 'begin' na seção interface: na interface vai só a declaração "
-                             "(uma linha terminada em ;) e o corpo vai depois de 'implementation'")
+            problemas.append(trad("há código com 'begin' na seção interface: na interface vai só a declaração "
+                                  "(uma linha terminada em ;) e o corpo vai depois de 'implementation'"))
         faltam = [n for n in declaradas_sem_corpo(depois) if n not in declaradas_sem_corpo(antes)]
         if faltam:
-            problemas.append(f"{', '.join(faltam)} foi declarada na interface mas não foi implementada "
-                             "depois de 'implementation'")
+            problemas.append(trad("{nomes} foi declarada na interface mas não foi implementada "
+                                  "depois de 'implementation'", nomes=", ".join(faltam)))
     if antes.strip() and len(depois) < len(antes) * 0.5:
-        problemas.append("o arquivo encolheu para menos da metade: parece que o modelo cortou código")
+        problemas.append(trad("o arquivo encolheu para menos da metade: parece que o modelo cortou código"))
     return problemas
 
 
@@ -875,7 +903,7 @@ def testar_tela_flutter(raiz: Path, pasta: Path, item: dict) -> list[str]:
                            creationflags=0x08000000)
     except (OSError, subprocess.TimeoutExpired) as exc:
         shutil.rmtree(copia, ignore_errors=True)
-        return [] if isinstance(exc, OSError) else ["o teste de abrir a tela não terminou em 7 minutos"]
+        return [] if isinstance(exc, OSError) else [trad("o teste de abrir a tela não terminou em 7 minutos")]
     shutil.rmtree(copia, ignore_errors=True)
     if r.returncode == 0:
         return []
@@ -895,14 +923,21 @@ def testar_tela_flutter(raiz: Path, pasta: Path, item: dict) -> list[str]:
     real = re.search(r"Actual:\s*(.+?)(?:\n\s*(?:Which:|\n|package:|When the exception))", saida, re.S)
     if real and "TestFailure" in (excecao.group(1) if excecao else "TestFailure"):
         # o teste esperava "nenhum erro" e a tela lançou este:
-        texto = "a tela lançou " + " ".join(real.group(1).split())[:300]
+        texto = trad("a tela lançou {erro}", erro=" ".join(real.group(1).split())[:300])
     elif excecao:
         texto = (f"{excecao.group(1).strip()} {excecao.group(2).strip()}: " + " ".join(excecao.group(3).split())[:260])
     else:
         erros = [l.strip() for l in saida.splitlines() if re.search(r"Error:|error •|Failed to load|Expected:", l)]
-        texto = "; ".join(erros[:3])[:400] or "o teste falhou sem mensagem clara"
-    return ["teste que abre a tela e toca nos botões: " + (motivo.group(0) + " — " if motivo else "") + texto
-            + (f" (linha {onde.group(1)} do arquivo novo)" if onde else "")]
+        texto = "; ".join(erros[:3])[:400] or trad("o teste falhou sem mensagem clara")
+    # O motivo vem das mensagens (em português) do teste gerado; mostra-se no idioma atual.
+    motivo_txt = ""
+    if motivo:
+        toque = re.search(r"\d+", motivo.group(0))
+        motivo_txt = (trad("erro depois do toque número {n}", n=toque.group(0)) if toque
+                      else trad("a tela não tem Scaffold") if "Scaffold" in motivo.group(0)
+                      else trad("erro ao ABRIR a tela")) + " — "
+    linha_txt = trad(" (linha {linha} do arquivo novo)", linha=onde.group(1)) if onde else ""
+    return [trad("teste que abre a tela e toca nos botões: ") + motivo_txt + texto + linha_txt]
 
 
 def analisar_dart(raiz: Path, sessao: Path, arquivos: list[dict]) -> list[str]:
@@ -948,14 +983,16 @@ def analisar_dart(raiz: Path, sessao: Path, arquivos: list[dict]) -> list[str]:
         except (OSError, ValueError):
             rel = partes[3]
         if rel.lower() in mexidos:
-            erros.append(f"{rel} linha {partes[4]}: {partes[7][:170]}")
+            erros.append(trad("{rel} linha {linha}: {erro}", rel=rel, linha=partes[4], erro=partes[7][:170]))
         else:
             outros += 1
     shutil.rmtree(copia, ignore_errors=True)
     if outros and erros:
-        erros.append(f"(e mais {outros} erros em outros arquivos, causados pela alteração ou já existentes)")
+        erros.append(trad("(e mais {outros} erros em outros arquivos, causados pela alteração ou já existentes)",
+                          outros=outros))
     elif outros:
-        erros.append(f"o analisador do Dart acusa {outros} erros em outros arquivos do projeto depois da alteração")
+        erros.append(trad("o analisador do Dart acusa {outros} erros em outros arquivos do projeto depois da "
+                          "alteração", outros=outros))
     return erros[:12]
 
 
@@ -1028,10 +1065,11 @@ def preparar_edicao(projeto: dict, pedido: str, blocos: list[dict], mostrados: l
         except OSError:
             dentro = False
         if not dentro or SEGREDOS.search(rel) or alvo.suffix.lower() not in EXTENSOES:
-            erros.append(f"{rel}: caminho recusado (fora do projeto, tipo não permitido ou arquivo de segredos)")
+            erros.append(trad("{rel}: caminho recusado (fora do projeto, tipo não permitido ou arquivo de segredos)",
+                              rel=rel))
             continue
         if any(p.lower() in IGNORAR_PASTAS for p in Path(rel).parts[:-1]):
-            erros.append(f"{rel}: fica numa pasta gerada (build, node_modules...), não é editada")
+            erros.append(trad("{rel}: fica numa pasta gerada (build, node_modules...), não é editada", rel=rel))
             continue
         if rel not in por_arquivo:
             if alvo.exists():
@@ -1048,14 +1086,16 @@ def preparar_edicao(projeto: dict, pedido: str, blocos: list[dict], mostrados: l
             # Só é erro se o nome parece ser o de um arquivo existente escrito errado.
             parecidos = [m for m in (mostrados or []) if Path(m).stem.lower() == Path(rel).stem.lower()]
             if b["busca"].strip() and parecidos:
-                erros.append(f"{rel}: o arquivo não existe; você quis dizer {parecidos[0]}?")
+                erros.append(trad("{rel}: o arquivo não existe; você quis dizer {parecido}?", rel=rel,
+                                  parecido=parecidos[0]))
             elif len(b["troca"]) > len(item["depois"]):
                 item["depois"] = b["troca"] + ("" if b["troca"].endswith("\n") else "\n")
             continue
         if b.get("inteiro"):
             # arquivo reescrito por inteiro: só se o modelo viu o arquivo todo (arquivo curto)
             if len(item["antes"].split("\n")) > LINHAS_INTEIRO:
-                erros.append(f"{rel}: o arquivo é grande demais para ser reescrito inteiro; use blocos SEARCH/REPLACE")
+                erros.append(trad("{rel}: o arquivo é grande demais para ser reescrito inteiro; use blocos "
+                                  "SEARCH/REPLACE", rel=rel))
             else:
                 item["depois"] = b["troca"] + ("\n" if item["antes"].endswith("\n") else "")
             continue
@@ -1066,9 +1106,10 @@ def preparar_edicao(projeto: dict, pedido: str, blocos: list[dict], mostrados: l
             item["depois"] = novo
     arquivos = [a for a in por_arquivo.values() if a["depois"] != a["antes"]]
     if len(arquivos) > MAX_EDITADOS:
-        erros.append(f"a alteração mexe em {len(arquivos)} arquivos; o limite por pedido é {MAX_EDITADOS}")
+        erros.append(trad("a alteração mexe em {n} arquivos; o limite por pedido é {limite}", n=len(arquivos),
+                          limite=MAX_EDITADOS))
     if not arquivos and not erros:
-        erros.append("os blocos não mudam nada")
+        erros.append(trad("os blocos não mudam nada"))
     return {"arquivos": arquivos, "erros": erros}
 
 
@@ -1092,12 +1133,12 @@ def gravar_copia(projeto: dict, pedido: str, edicao: dict, explicacao_txt: str) 
     novos = {a["rel"] for a in edicao["arquivos"] if a["novo"]}
     for a in edicao["arquivos"]:
         for alvo in imports_inexistentes(a["rel"], a["depois"], raiz, novos):
-            problemas.append(f"{a['rel']}: importa '{alvo}', um arquivo que não existe no projeto")
+            problemas.append(f"{a['rel']}: " + trad("importa '{alvo}', um arquivo que não existe no projeto", alvo=alvo))
     analisado = False
     if any(a["rel"].lower().endswith(".dart") for a in edicao["arquivos"]):
         erros_dart = analisar_dart(raiz, sessao, edicao["arquivos"])
         analisado = _dart() is not None and (raiz / ".dart_tool" / "package_config.json").exists()
-        problemas += ["analisador do Dart: " + e for e in erros_dart]
+        problemas += [trad("analisador do Dart: {erro}", erro=e) for e in erros_dart]
     (sessao / "analisado.txt").write_text("dart" if analisado else "", encoding="utf-8")
     (sessao / "alteracao.diff").write_text("\n".join(diffs), encoding="utf-8")
     (sessao / "estado.json").write_text(json.dumps(
@@ -1112,36 +1153,40 @@ def resumo_da_sessao(sessao: Path, problemas: list[str], tentativas: int) -> str
     diff = (sessao / "alteracao.diff").read_text(encoding="utf-8")
     mais = sum(1 for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++"))
     menos = sum(1 for l in diff.splitlines() if l.startswith("-") and not l.startswith("---"))
-    linhas = [f"**Alteração preparada numa cópia** — projeto {estado['projeto']}", ""]
+    linhas = [trad("**Alteração preparada numa cópia** — projeto {projeto}", projeto=estado["projeto"]), ""]
     for a in estado["arquivos"]:
-        linhas.append(f"- `{a['rel']}`" + (" (arquivo novo)" if a["novo"] else ""))
-    linhas.append(f"\n{mais} linhas a mais, {menos} a menos" + (f", na {tentativas}.ª tentativa" if tentativas > 1 else "") + ".")
+        linhas.append(f"- `{a['rel']}`" + (trad(" (arquivo novo)") if a["novo"] else ""))
+    linhas.append(trad("\n{mais} linhas a mais, {menos} a menos", mais=mais, menos=menos)
+                  + (trad(", na {tentativas}.ª tentativa", tentativas=tentativas) if tentativas > 1 else "") + ".")
     existentes = [a for a in estado["arquivos"] if not a["novo"]]
     if len(existentes) > 1:
-        linhas.append(f"\n**Atenção: a alteração mexe em {len(existentes)} arquivos.** Nos testes, o modelo às vezes "
-                      "acertou o pedido e acrescentou mudanças que ninguém pediu em outro arquivo. Confira cada "
-                      "arquivo do diff; se um deles não fizer sentido, use `/descartar` e peça de novo citando "
-                      "só o que quer mudar.")
+        linhas.append(trad("\n**Atenção: a alteração mexe em {n} arquivos.** Nos testes, o modelo às vezes "
+                           "acertou o pedido e acrescentou mudanças que ninguém pediu em outro arquivo. Confira cada "
+                           "arquivo do diff; se um deles não fizer sentido, use `/descartar` e peça de novo citando "
+                           "só o que quer mudar.", n=len(existentes)))
     if problemas:
-        linhas.append("\n**A verificação achou problemas (não recomendo aplicar):**")
+        linhas.append(trad("\n**A verificação achou problemas (não recomendo aplicar):**"))
         linhas += [f"- {p}" for p in problemas[:6]]
     else:
         if (sessao / "analisado.txt").exists() and (sessao / "analisado.txt").read_text(encoding="utf-8") == "dart":
-            linhas.append("\nVerificação: os blocos casaram com o código e o **analisador do Dart não achou erros** "
-                          "numa cópia do projeto com a alteração. Ainda falta você rodar o app e testar a tela.")
+            linhas.append(trad("\nVerificação: os blocos casaram com o código e o **analisador do Dart não achou "
+                               "erros** numa cópia do projeto com a alteração. Ainda falta você rodar o app e "
+                               "testar a tela."))
         else:
-            linhas.append("\nVerificação: os blocos casaram com o código e os testes de sintaxe e de equilíbrio "
-                          "de blocos passaram. Isso não substitui compilar e testar o projeto.")
+            linhas.append(trad("\nVerificação: os blocos casaram com o código e os testes de sintaxe e de equilíbrio "
+                               "de blocos passaram. Isso não substitui compilar e testar o projeto."))
     corte = "\n".join(diff.splitlines()[:70])
-    linhas.append(f"\n```diff\n{corte}\n```" + ("\n(diff cortado; o completo está na oficina)" if len(diff.splitlines()) > 70 else ""))
+    linhas.append(f"\n```diff\n{corte}\n```"
+                  + (trad("\n(diff cortado; o completo está na oficina)") if len(diff.splitlines()) > 70 else ""))
     if estado.get("explicacao"):
         linhas.append("\n" + estado["explicacao"])
-    linhas.append("\nO projeto ainda não foi tocado. **`/aplicar`** grava (com backup) · **`/descartar`** joga fora.")
+    linhas.append(trad("\nO projeto ainda não foi tocado. **`/aplicar`** grava (com backup) · **`/descartar`** "
+                       "joga fora."))
     return "\n".join(linhas)
 
 
 # ---- comandos sem modelo --------------------------------------------------------------------
-AJUDA = (
+AJUDA = N_(
     "**Oficina de código**\n\n"
     "- `/projetos` — projetos cadastrados e qual está ativo. `/projetos procurar` lista as pastas "
     "que posso cadastrar.\n"
@@ -1157,67 +1202,71 @@ def comando(pedido: str, canal: str = "pc") -> str | None:
     s = pedido.strip()
     baixo = _sem_acentos(s)
     if baixo in ("/oficina", "/codar", "/codigo"):
-        return AJUDA
+        return trad(AJUDA)
     cfg = _config()
     if baixo == "/projetos":
         if not cfg["projetos"]:
-            return ("Nenhum projeto cadastrado. Veja as pastas com `/projetos procurar` e cadastre com "
-                    "`/projeto adicionar Nome = C:\\caminho\\da\\pasta`.")
-        linhas = ["**Projetos cadastrados**", ""]
+            return trad("Nenhum projeto cadastrado. Veja as pastas com `/projetos procurar` e cadastre com "
+                        "`/projeto adicionar Nome = C:\\caminho\\da\\pasta`.")
+        linhas = [trad("**Projetos cadastrados**"), ""]
         for p in cfg["projetos"]:
-            linhas.append(f"- {'**' + p['nome'] + '** (ativo)' if p['nome'] == cfg.get('ativo') else p['nome']} — `{p['caminho']}`")
-        return "\n".join(linhas) + "\n\nPara ativar outro: `/projeto <nome>`."
-    if baixo == "/projetos procurar":
-        linhas = ["**Pastas que posso cadastrar** (só os nomes; não abri nenhuma)", ""]
+            nome = trad("**{nome}** (ativo)", nome=p["nome"]) if p["nome"] == cfg.get("ativo") else p["nome"]
+            linhas.append(f"- {nome} — `{p['caminho']}`")
+        return "\n".join(linhas) + trad("\n\nPara ativar outro: `/projeto <nome>`.")
+    if baixo == "/projetos procurar":  # (/projects find e /projects search chegam assim, já normalizados)
+        linhas = [trad("**Pastas que posso cadastrar** (só os nomes; não abri nenhuma)"), ""]
         for raiz in cfg["raizes"]:
             try:
                 pastas = sorted(p.name for p in Path(raiz).iterdir() if p.is_dir() and not p.name.startswith("."))
             except OSError:
                 continue
-            linhas.append(f"`{raiz}`: " + (", ".join(pastas[:60]) or "(vazia)"))
-        return "\n".join(linhas) + "\n\nCadastre com `/projeto adicionar Nome = C:\\caminho\\da\\pasta`."
-    m = re.match(r"^/projeto\s+adicionar\s+(.{2,50}?)\s*=\s*(.+)$", s, re.I)
+            linhas.append(f"`{raiz}`: " + (", ".join(pastas[:60]) or trad("(vazia)")))
+        return "\n".join(linhas) + trad("\n\nCadastre com `/projeto adicionar Nome = C:\\caminho\\da\\pasta`.")
+    # Subcomandos em português ou em inglês (adicionar/add, remover/remove).
+    m = re.match(r"^/projeto\s+(?:adicionar|add)\s+(.{2,50}?)\s*=\s*(.+)$", s, re.I)
     if m:
         nome, caminho = m.group(1).strip(), Path(m.group(2).strip().strip('"'))
         if not caminho.is_dir():
-            return f"Não achei a pasta `{caminho}`."
+            return trad("Não achei a pasta `{caminho}`.", caminho=caminho)
         if not _dentro_das_raizes(caminho, cfg["raizes"]):
-            return ("Só cadastro pastas dentro de: " + ", ".join(f"`{r}`" for r in cfg["raizes"]) +
-                    ". (A lista fica em `projetos.json`, na pasta `.openjarvis`.)")
+            raizes = ", ".join(f"`{r}`" for r in cfg["raizes"])
+            return trad("Só cadastro pastas dentro de: {raizes}. (A lista fica em `projetos.json`, na pasta "
+                        "`.openjarvis`.)", raizes=raizes)
         cfg["projetos"] = [p for p in cfg["projetos"] if _sem_acentos(p["nome"]) != _sem_acentos(nome)]
         cfg["projetos"].append({"nome": nome, "caminho": str(caminho.resolve())})
         cfg["ativo"] = nome
         _gravar_config(cfg)
         quantos = len(arquivos_do_projeto(caminho))
-        return (f"Projeto **{nome}** cadastrado e ativo: {quantos} arquivos de código legíveis em `{caminho}`. "
-                "Se for uma pasta de documentos (PDF, Word, Excel), rode `/indexar` para eu poder consultá-los.")
-    m = re.match(r"^/projeto\s+remover\s+(.{2,50})$", s, re.I)
+        return trad("Projeto **{nome}** cadastrado e ativo: {quantos} arquivos de código legíveis em `{caminho}`. "
+                    "Se for uma pasta de documentos (PDF, Word, Excel), rode `/indexar` para eu poder consultá-los.",
+                    nome=nome, quantos=quantos, caminho=caminho)
+    m = re.match(r"^/projeto\s+(?:remover|remove)\s+(.{2,50})$", s, re.I)
     if m:
         alvo = _achar_projeto(m.group(1), cfg)
         if not alvo:
-            return "Não achei esse projeto. Veja `/projetos`."
+            return trad("Não achei esse projeto. Veja `/projetos`.")
         cfg["projetos"] = [p for p in cfg["projetos"] if p is not alvo]
         if cfg.get("ativo") == alvo["nome"]:
             cfg["ativo"] = ""
         _gravar_config(cfg)
-        return f"Tirei **{alvo['nome']}** da lista (a pasta do projeto não foi tocada)."
+        return trad("Tirei **{nome}** da lista (a pasta do projeto não foi tocada).", nome=alvo["nome"])
     m = re.match(r"^/projeto\s+(.{2,50})$", s, re.I)
     if m:
         alvo = _achar_projeto(m.group(1), cfg)
         if not alvo:
-            return "Não achei esse projeto (ou o nome serve para mais de um). Veja `/projetos`."
+            return trad("Não achei esse projeto (ou o nome serve para mais de um). Veja `/projetos`.")
         cfg["ativo"] = alvo["nome"]
         _gravar_config(cfg)
-        return f"Projeto ativo: **{alvo['nome']}** (`{alvo['caminho']}`)."
+        return trad("Projeto ativo: **{nome}** (`{caminho}`).", nome=alvo["nome"], caminho=alvo["caminho"])
     if baixo not in ("/aplicar", "/desfazer", "/descartar"):
         return None
     projeto = projeto_ativo()
     if projeto is None:
-        return "Não há projeto ativo. Veja `/projetos`."
+        return trad("Não há projeto ativo. Veja `/projetos`.")
     if baixo == "/desfazer":
         sessao = _ultima_aplicada(projeto)
         if sessao is None:
-            return "Não há alteração aplicada para desfazer neste projeto."
+            return trad("Não há alteração aplicada para desfazer neste projeto.")
         estado = json.loads((sessao / "estado.json").read_text(encoding="utf-8"))
         raiz = Path(estado["raiz"])
         for a in estado["arquivos"]:
@@ -1230,21 +1279,21 @@ def comando(pedido: str, canal: str = "pc") -> str | None:
                 shutil.copy2(sessao / "backup" / a["rel"], destino)
         estado["situacao"] = "desfeita"
         (sessao / "estado.json").write_text(json.dumps(estado, ensure_ascii=False, indent=1), encoding="utf-8")
-        return ("Desfeito: restaurei " + ", ".join(f"`{a['rel']}`" for a in estado["arquivos"]) +
-                " como estavam antes da alteração.")
+        return trad("Desfeito: restaurei {arquivos} como estavam antes da alteração.",
+                    arquivos=", ".join(f"`{a['rel']}`" for a in estado["arquivos"]))
     sessao = _sessao_pendente(projeto)
     if sessao is None:
-        return "Não há alteração preparada. Use `/codar <o que mudar>`."
+        return trad("Não há alteração preparada. Use `/codar <o que mudar>`.")
     estado = json.loads((sessao / "estado.json").read_text(encoding="utf-8"))
     if baixo == "/descartar":
         estado["situacao"] = "descartada"
         (sessao / "estado.json").write_text(json.dumps(estado, ensure_ascii=False, indent=1), encoding="utf-8")
-        return "Cópia descartada. O projeto não foi tocado."
+        return trad("Cópia descartada. O projeto não foi tocado.")
     raiz = Path(estado["raiz"])
     for a in estado["arquivos"]:  # o original mudou desde que a cópia foi feita?
         if _hash(raiz / a["rel"]) != a["hash"]:
-            return (f"Não apliquei: `{a['rel']}` mudou no projeto depois que preparei a cópia. "
-                    "Use `/descartar` e peça de novo.")
+            return trad("Não apliquei: `{rel}` mudou no projeto depois que preparei a cópia. "
+                        "Use `/descartar` e peça de novo.", rel=a["rel"])
     for a in estado["arquivos"]:
         destino = raiz / a["rel"]
         if not a["novo"]:
@@ -1255,7 +1304,8 @@ def comando(pedido: str, canal: str = "pc") -> str | None:
         shutil.copy2(sessao / "editado" / a["rel"], destino)
     estado["situacao"] = "aplicada"
     (sessao / "estado.json").write_text(json.dumps(estado, ensure_ascii=False, indent=1), encoding="utf-8")
-    aviso = ("\n\n**Atenção:** a verificação tinha achado problemas nesta alteração." if estado.get("problemas") else "")
-    return ("Aplicado em " + ", ".join(f"`{a['rel']}`" for a in estado["arquivos"]) +
-            f". Guardei o backup dos originais; **`/desfazer`** restaura.{aviso}\n\n"
-            "Compile e teste o projeto: eu não rodo o projeto nem faço commit.")
+    aviso = (trad("\n\n**Atenção:** a verificação tinha achado problemas nesta alteração.")
+             if estado.get("problemas") else "")
+    return trad("Aplicado em {arquivos}. Guardei o backup dos originais; **`/desfazer`** restaura.{aviso}\n\n"
+                "Compile e teste o projeto: eu não rodo o projeto nem faço commit.",
+                arquivos=", ".join(f"`{a['rel']}`" for a in estado["arquivos"]), aviso=aviso)

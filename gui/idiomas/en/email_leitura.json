@@ -1,0 +1,19 @@
+{
+ "Ainda não tenho acesso ao seu e-mail. Para ligar (só leitura):\n\n1. Na sua conta Google, ative a verificação em duas etapas e crie uma **senha de app** (myaccount.google.com/apppasswords).\n2. No PC, crie o arquivo `email_conta.txt` na pasta `.openjarvis` do seu usuário, com o endereço na primeira linha e a senha de app na segunda.\n\nNão me mande a senha pelo chat. Eu só leio: não envio, não apago e não marco como lido.": "I don't have access to your email yet. To connect it (read-only):\n\n1. In your Google account, turn on 2-Step Verification and create an **app password** (myaccount.google.com/apppasswords).\n2. On the PC, create the file `email_conta.txt` in your user's `.openjarvis` folder, with the address on the first line and the app password on the second.\n\nDon't send me the password in the chat. I only read: I don't send, delete or mark anything as read.",
+ "hoje {hora}": "today {hora}",
+ "ontem {hora}": "yesterday {hora}",
+ "**Nenhum e-mail não lido. Estes são os mais recentes:**": "**No unread emails. These are the most recent:**",
+ "Não consegui abrir a caixa de entrada em modo de leitura.": "I couldn't open the inbox in read-only mode.",
+ "Não tenho um e-mail número {numero} na última lista. Peça `/emails` de novo.": "There is no email number {numero} in the last list. Ask for `/emails` again.",
+ "A caixa de entrada está vazia.": "The inbox is empty.",
+ "**Caixa de entrada: {total} não lidos**": "**Inbox: {total} unread**",
+ "**Caixa de entrada: {total} não lido**": "**Inbox: {total} unread**",
+ "Para abrir um: `/email 2`. Para um resumo de todos: `/emails resumo`. Eu só leio: nada é marcado como lido, respondido ou apagado.": "To open one: `/email 2`. For a summary of all of them: `/emails summary`. I only read: nothing is marked as read, replied to or deleted.",
+ "Não consegui ligar ao servidor de e-mail ({tipo}).": "I couldn't connect to the email server ({tipo}).",
+ "O servidor recusou o acesso. Confira o endereço e a senha de app em `email_conta.txt` (tem de ser uma senha de app, não a senha normal).": "The server refused access. Check the address and the app password in `email_conta.txt` (it must be an app password, not your normal password).",
+ "A leitura da caixa de entrada falhou ({tipo}).": "Reading the inbox failed ({tipo}).",
+ "Não consegui ler esse e-mail ({tipo}).": "I couldn't read that email ({tipo}).",
+ "Mostrei os {n} mais recentes.": "Showing the {n} most recent.",
+ "(sem remetente)": "(no sender)",
+ "(sem assunto)": "(no subject)"
+}

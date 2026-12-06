@@ -1,12 +1,22 @@
 LaLa
-Copyright 2026 os autores do LaLa
+Copyright 2026 the LaLa authors / os autores do LaLa
 
-Este produto inclui o OpenJarvis v1.0.4 (https://github.com/open-jarvis/OpenJarvis),
-licenciado sob a Apache License, Version 2.0. O código do OpenJarvis está na pasta
-OpenJarvis/, idêntico à tag v1.0.4 (commit 0eb7811); ele só foi movido para essa
-subpasta. A cópia da licença dele está em OpenJarvis/LICENSE.
+This product includes OpenJarvis v1.0.4 (https://github.com/open-jarvis/OpenJarvis), licensed under the Apache
+License, Version 2.0. The OpenJarvis code is in the OpenJarvis/ folder, identical to tag v1.0.4 (commit 0eb7811);
+it was only moved into that subfolder. A copy of its license is in OpenJarvis/LICENSE.
 
-O código acrescentado pelo LaLa (pastas gui/, ponte/, empacotar/, testes/, docs/ e os
-scripts da raiz) é licenciado sob a Apache License, Version 2.0 (arquivo LICENSE).
+The code added by LaLa (the gui/, ponte/, empacotar/, testes/ and docs/ folders and the root scripts) is licensed
+under the Apache License, Version 2.0 (file LICENSE).
+
+LaLa is not affiliated with or endorsed by the OpenJarvis project.
+
+---
+
+Este produto inclui o OpenJarvis v1.0.4 (https://github.com/open-jarvis/OpenJarvis), licenciado sob a Apache
+License, Version 2.0. O código do OpenJarvis está na pasta OpenJarvis/, idêntico à tag v1.0.4 (commit 0eb7811);
+ele só foi movido para essa subpasta. A cópia da licença dele está em OpenJarvis/LICENSE.
+
+O código acrescentado pelo LaLa (pastas gui/, ponte/, empacotar/, testes/, docs/ e os scripts da raiz) é
+licenciado sob a Apache License, Version 2.0 (arquivo LICENSE).
 
 LaLa não é afiliado ao projeto OpenJarvis nem endossado por ele.

@@ -1,0 +1,19 @@
+{
+ "Olá! Esta é a voz do LaLa, gerada aqui mesmo no seu computador.": "Hi! This is LaLa's voice, generated right here on your computer.",
+ "trecho de código": "code snippet",
+ "O restante está na tela.": "The rest is on the screen.",
+ "**Voz do LaLa** (voz Faber, gerada aqui no PC; nada vai para a internet)\n\n- Clique em **Ouvir** embaixo de uma resposta para escutá-la; clique de novo para parar.\n- `/voz ligar` — passo a ler todas as respostas em voz alta. `/voz desligar` — volto a ler só quando você clicar.\n- `/voz parar` — interrompe a leitura. `/voz testar` — diz uma frase de teste.\n- Para **falar** comigo: clique no microfone ao lado do campo (ou F2), fale e clique de novo. Com a voz ligada, o que você disser é enviado direto; desligada, fica no campo para você conferir.\n- **Conversa contínua**: `/conversa` ou F3. Você só fala; eu percebo a pausa, respondo em voz alta e volto a ouvir. Para encerrar: F3 de novo, ou diga “encerrar conversa”.": "**LaLa voice** (generated here on your PC; nothing goes to the internet)\n\n- Click **Listen** under a reply to hear it; click again to stop.\n- `/voice on` — I read every reply aloud. `/voice off` — I go back to reading only when you click.\n- `/voice stop` — stops reading. `/voice test` — says a test phrase.\n- To **talk** to me: click the microphone next to the input box (or F2), speak, and click again. With the voice on, what you say is sent right away; with it off, it stays in the box so you can check it.\n- **Continuous conversation**: `/conversa` or F3. You just talk; I notice the pause, answer aloud, and listen again. To end it: F3 again, or say “end conversation”.",
+ "A voz em inglês não está instalada, então a leitura em voz alta fica indisponível em inglês até ela ser instalada. Para instalar, coloque uma voz Piper em inglês (um arquivo `en_US-*.onnx` ou `en_GB-*.onnx`, junto com o `.onnx.json` dele) em `{pasta}`. Os comandos `/voz` continuam funcionando.": "The English voice isn't installed, so reading aloud is unavailable in English until it is. To install one, put an English Piper voice (an `en_US-*.onnx` or `en_GB-*.onnx` file, plus its `.onnx.json`) in `{pasta}`. The `/voice` commands still work.",
+ "A voz sai pelas caixas de som do PC; esse comando só funciona na janela do LaLa no PC.": "The voice plays through the PC speakers; this command only works in the LaLa window on the PC.",
+ "O arquivo da voz não está em `{pasta}`; sem ele não consigo falar.": "The voice file isn't in `{pasta}`; without it I can't speak.",
+ "Leitura automática **ligada**, mas ainda sem efeito em inglês.": "Auto read-aloud is **on**, but it has no effect in English yet.",
+ "Voz ligada. Vou ler as respostas em voz alta.": "Voice on. I'll read the replies aloud.",
+ "Voz **ligada**: vou ler cada resposta em voz alta. Para parar no meio, `/voz parar` ou clique em **Ouvir**.": "Voice **on**: I'll read each reply aloud. To stop midway, use `/voice stop` or click **Listen**.",
+ "Voz **desligada**: só leio quando você clicar em **Ouvir**.": "Voice **off**: I only read when you click **Listen**.",
+ "Parei de falar.": "I stopped talking.",
+ "Dizendo a frase de teste. Se não ouvir nada, confira o volume e a saída de som do Windows.": "Saying the test phrase. If you don't hear anything, check the volume and the Windows sound output.",
+ "ligada (leio todas as respostas)": "on (I read every reply)",
+ "desligada (leio só ao clicar em **Ouvir**)": "off (I only read when you click **Listen**)",
+ "Última falha: `{erro}`": "Last error: `{erro}`",
+ "Leitura automática: {estado}.": "Auto read-aloud: {estado}."
+}

@@ -1,6 +1,7 @@
 """Ouvido do LaLa: grava o microfone e transcreve a fala, tudo dentro do PC.
 
 - Transcrição: Whisper "small" (faster-whisper, só CPU), em ~/.openjarvis/voz/whisper-small.
+  O modelo é multilíngue: transcreve no idioma atual do LaLa (português ou inglês).
 - Gravação: sounddevice, 16 kHz mono. O áudio fica só na memória; nada é gravado em disco
   e nada vai para a rede.
 - As bibliotecas ficam em ~/.openjarvis/voz/libs (mesmo motivo da voz: caminho curto para as DLL).
@@ -9,18 +10,31 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
 import threading
 import time
 from pathlib import Path
+
+from idioma import N_, ingles, trad
 
 PASTA_VOZ = Path.home() / ".openjarvis" / "voz"
 LIBS = PASTA_VOZ / "libs"
 MODELO = PASTA_VOZ / "whisper-small"
 TAXA = 16000
 MAX_SEGUNDOS = 120
-# Ajuda o Whisper com o vocabulário da casa; não é lido como pergunta.
+# Ajuda o Whisper com o vocabulário da casa; não é lido como pergunta. Um por idioma: um prompt
+# em português puxaria a transcrição em inglês para palavras em português.
 VOCABULARIO = "LaLa, energia solar fotovoltaica, usina, inversor, módulos, kWp, kWh, obra, projeto."
+VOCABULARIO_EN = "LaLa, solar photovoltaic energy, solar plant, inverter, modules, kWp, kWh, job site, project."
+# Frases que encerram a conversa contínua, nos dois idiomas (o Whisper escreve no idioma atual).
+RE_ENCERRAR = re.compile(r"\W*(?:(?:encerrar|parar|terminar|desligar|fechar)(?: a)? conversa"
+                         r"|(?:end|stop|finish|close|quit)(?: the)? conversation)\W*", re.I)
+
+MSG_MICROFONE = N_("Não consegui abrir o microfone. Confira se há um microfone ligado e se o Windows "
+                   "permite que aplicativos o usem (Configurações › Privacidade › Microfone). ({erro})")
+MSG_FALHOU = N_("A transcrição falhou: {tipo}: {erro}")
+MSG_SEM_MODELO = N_("O modelo de transcrição não está em `{pasta}`.")
 
 _trava = threading.Lock()
 _modelo = None
@@ -70,9 +84,9 @@ def iniciar() -> str:
     """Começa a gravar. Devolve "" se deu certo, ou a mensagem de erro."""
     global _fluxo, _blocos, _inicio, _estado, _resultado, _vez
     if _estado != "parado" or _conv_ativa:
-        return "Já estou ouvindo ou transcrevendo."
+        return trad("Já estou ouvindo ou transcrevendo.")
     if not disponivel():
-        return f"O modelo de transcrição não está em `{MODELO}`."
+        return trad(MSG_SEM_MODELO, pasta=MODELO)
     try:
         _libs()
         import sounddevice as sd
@@ -88,8 +102,7 @@ def iniciar() -> str:
         _fluxo.start()
     except Exception as exc:  # noqa: BLE001
         _fluxo = None
-        return ("Não consegui abrir o microfone. Confira se há um microfone ligado e se o Windows "
-                f"permite que aplicativos o usem (Configurações › Privacidade › Microfone). ({exc})")
+        return trad(MSG_MICROFONE, erro=exc)
     _vez += 1
     _resultado = None
     _inicio = time.time()
@@ -124,10 +137,14 @@ def cancelar() -> None:
 
 
 def transcrever(audio) -> str:
-    """Texto falado num vetor float32 a 16 kHz."""
+    """Texto falado num vetor float32 a 16 kHz, no idioma atual do LaLa."""
     modelo = _carregar()
-    opcoes = dict(language="pt", beam_size=5, initial_prompt=VOCABULARIO,
-                  condition_on_previous_text=False)
+    if ingles():
+        opcoes = dict(language="en", beam_size=5, initial_prompt=VOCABULARIO_EN,
+                      condition_on_previous_text=False)
+    else:
+        opcoes = dict(language="pt", beam_size=5, initial_prompt=VOCABULARIO,
+                      condition_on_previous_text=False)
     try:
         trechos, _ = modelo.transcribe(audio, vad_filter=True, **opcoes)
         texto = " ".join(t.text.strip() for t in trechos)
@@ -145,15 +162,15 @@ def _trabalho(blocos: list, vez: int) -> None:
 
         audio = np.concatenate(blocos)[:, 0] if blocos else np.zeros(0, dtype="float32")
         if len(audio) < TAXA * 0.4:
-            erro = "A gravação ficou curta demais. Clique no microfone, fale e clique de novo."
+            erro = trad("A gravação ficou curta demais. Clique no microfone, fale e clique de novo.")
         elif float(np.sqrt(np.mean(audio ** 2))) < 0.0015:
-            erro = "Não captei som nenhum. Confira qual microfone é o padrão do Windows e o volume dele."
+            erro = trad("Não captei som nenhum. Confira qual microfone é o padrão do Windows e o volume dele.")
         else:
             texto = transcrever(audio)
             if not texto:
-                erro = "Não entendi nenhuma fala na gravação."
+                erro = trad("Não entendi nenhuma fala na gravação.")
     except Exception as exc:  # noqa: BLE001
-        erro = f"A transcrição falhou: {type(exc).__name__}: {exc}"
+        erro = trad(MSG_FALHOU, tipo=type(exc).__name__, erro=exc)
     if vez == _vez:
         _resultado = (texto, erro)
         _estado = "parado"
@@ -269,7 +286,7 @@ def _conversa_trabalho(fila, vez: int) -> None:
         try:
             texto = transcrever(audio)
         except Exception as exc:  # noqa: BLE001
-            _conv_erro = f"A transcrição falhou: {type(exc).__name__}: {exc}"
+            _conv_erro = trad(MSG_FALHOU, tipo=type(exc).__name__, erro=exc)
             texto = ""
         while not fila.empty():         # o que entrou durante a transcrição não conta
             try:
@@ -288,9 +305,9 @@ def iniciar_conversa() -> str:
     if _conv_ativa:
         return ""
     if _estado != "parado":
-        return "Termine a gravação em andamento antes de começar a conversa."
+        return trad("Termine a gravação em andamento antes de começar a conversa.")
     if not disponivel():
-        return f"O modelo de transcrição não está em `{MODELO}`."
+        return trad(MSG_SEM_MODELO, pasta=MODELO)
     try:
         import queue
 
@@ -307,8 +324,7 @@ def iniciar_conversa() -> str:
         _fluxo.start()
     except Exception as exc:  # noqa: BLE001
         _fluxo = None
-        return ("Não consegui abrir o microfone. Confira se há um microfone ligado e se o Windows "
-                f"permite que aplicativos o usem (Configurações › Privacidade › Microfone). ({exc})")
+        return trad(MSG_MICROFONE, erro=exc)
     _vez += 1
     _conv_fila, _conv_erro = fila, ""
     _conv_falas.clear()
@@ -331,6 +347,11 @@ def parar_conversa() -> None:
 
 def em_conversa() -> bool:
     return _conv_ativa
+
+
+def encerra_conversa(fala: str) -> bool:
+    """A fala pede para encerrar a conversa contínua? ("encerrar conversa", "end conversation"...)"""
+    return bool(RE_ENCERRAR.fullmatch(fala or ""))
 
 
 def pausar(sim: bool) -> None:

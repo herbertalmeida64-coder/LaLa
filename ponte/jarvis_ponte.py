@@ -5,6 +5,8 @@
 - Todos os pedidos exigem `Authorization: Bearer <código de acesso>`.
 - Só biblioteca padrão do Python + o mesmo núcleo que a janela do LaLa usa
   (perfil, memória, proteções do OpenJarvis, motor Ollama pedido explicitamente).
+- Idioma: o mesmo que o usuário escolheu na janela ("idioma" em gui.json, no perfil), relido no
+  arranque e a cada pedido. Os nomes dos campos JSON não mudam com o idioma (a app depende deles).
 
 Arranque: "LaLa remoto.cmd" na pasta acima. Fechar a janela desliga o acesso.
 """
@@ -32,6 +34,14 @@ MAX_MENSAGENS = 200
 ALFABETO = "abcdefghjkmnpqrstuvwxyz23456789"  # sem caracteres ambíguos (i, l, o, 0, 1)
 
 RAIZ = Path(__file__).resolve().parent.parent
+PASTA_GUI = RAIZ / "gui"
+# Os módulos do LaLa (idioma, voz, lembretes...) ficam ao lado da janela; o núcleo e esta ponte
+# precisam usar o mesmo módulo "idioma" para o idioma escolhido valer nos dois.
+if str(PASTA_GUI) not in sys.path:
+    sys.path.insert(0, str(PASTA_GUI))
+
+import idioma  # noqa: E402
+from idioma import trad  # noqa: E402
 
 
 def _carregar_nucleo():
@@ -46,6 +56,17 @@ def _carregar_nucleo():
 
 nucleo = _carregar_nucleo()
 FICHEIRO_TOKEN = nucleo.PASTA_PERFIL / "ponte_token.txt"
+FICHEIRO_PREFS = nucleo.PASTA_PERFIL / "gui.json"
+
+
+def usar_idioma_escolhido() -> str:
+    """Passa a usar o idioma escolhido na janela ("idioma" em gui.json); sem escolha, português."""
+    try:
+        dados = json.loads(FICHEIRO_PREFS.read_text(encoding="utf-8"))
+        codigo = dados.get("idioma") if isinstance(dados, dict) else None
+    except (OSError, ValueError):
+        codigo = None
+    return idioma.definir(codigo)
 
 
 def normalizar(codigo: str) -> str:
@@ -109,7 +130,7 @@ class Pedido(BaseHTTPRequestHandler):
         if not ok:
             time.sleep(0.6)  # trava tentativas em série
             registar(f"401 {self.command} {self.path.split('?')[0]} ({self._quem()})")
-            self._json(401, {"erro": "Código de acesso em falta ou errado."})
+            self._json(401, {"erro": trad("Código de acesso em falta ou errado.")})
         return ok
 
     def _corpo(self) -> dict | None:
@@ -118,15 +139,15 @@ class Pedido(BaseHTTPRequestHandler):
         except ValueError:
             n = -1
         if n < 0 or n > MAX_CORPO:
-            self._json(400, {"erro": "Pedido demasiado grande ou sem tamanho."})
+            self._json(400, {"erro": trad("Pedido demasiado grande ou sem tamanho.")})
             return None
         try:
             dados = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
         except (ValueError, UnicodeDecodeError):
-            self._json(400, {"erro": "JSON inválido."})
+            self._json(400, {"erro": trad("JSON inválido.")})
             return None
         if not isinstance(dados, dict):
-            self._json(400, {"erro": "JSON inválido."})
+            self._json(400, {"erro": trad("JSON inválido.")})
             return None
         return dados
 
@@ -135,8 +156,8 @@ class Pedido(BaseHTTPRequestHandler):
         itens = nucleo.avisos_vencidos("celular")
         if not itens:
             return ""
-        return "\n\n**Lembretes vencidos**\n" + "\n".join(
-            f"- #{i['id']} {i['texto']}" for i in itens) + "\n\nPara concluir: `/feito <número>`."
+        return "\n\n" + trad("**Lembretes vencidos**") + "\n" + "\n".join(
+            f"- #{i['id']} {i['texto']}" for i in itens) + "\n\n" + trad("Para concluir: `/feito <número>`.")
 
     def _linha(self, objeto: dict) -> None:
         dados = (json.dumps(objeto, ensure_ascii=False) + "\n").encode("utf-8")
@@ -145,6 +166,7 @@ class Pedido(BaseHTTPRequestHandler):
 
     # ---- rotas -----------------------------------------------------------
     def do_GET(self) -> None:  # noqa: N802
+        usar_idioma_escolhido()  # barato: um gui.json pequeno; a troca na janela vale no pedido seguinte
         if not self._autorizado():
             return
         if self.path.split("?")[0] == "/api/estado":
@@ -156,9 +178,10 @@ class Pedido(BaseHTTPRequestHandler):
             # Só leitura: o celular agenda as notificações dele a partir desta lista.
             self._json(200, {"ok": True, "itens": nucleo.lembretes_com_data()})
         else:
-            self._json(404, {"erro": "Não existe."})
+            self._json(404, {"erro": trad("Não existe.")})
 
     def do_POST(self) -> None:  # noqa: N802
+        usar_idioma_escolhido()
         if not self._autorizado():
             return
         rota = self.path.split("?")[0]
@@ -167,7 +190,7 @@ class Pedido(BaseHTTPRequestHandler):
         elif rota == "/api/lembrar":
             self._lembrar()
         else:
-            self._json(404, {"erro": "Não existe."})
+            self._json(404, {"erro": trad("Não existe.")})
 
     def _lembrar(self) -> None:
         dados = self._corpo()
@@ -175,14 +198,14 @@ class Pedido(BaseHTTPRequestHandler):
             return
         facto = str(dados.get("facto", "")).strip()
         if not facto or len(facto) > 500:
-            self._json(400, {"erro": "Escreve um facto com 1 a 500 caracteres."})
+            self._json(400, {"erro": trad("Escreve um facto com 1 a 500 caracteres.")})
             return
         try:
             nucleo.lembrar(" ".join(facto.split()))
         except OSError as exc:
-            self._json(500, {"erro": f"Não consegui gravar: {exc}"})
+            self._json(500, {"erro": trad("Não consegui gravar: {erro}", erro=exc)})
             return
-        registar(f"200 lembrar ({self._quem()})")
+        registar(trad("200 lembrar ({quem})", quem=self._quem()))
         self._json(200, {"ok": True})
 
     def _conversa(self) -> None:
@@ -192,7 +215,7 @@ class Pedido(BaseHTTPRequestHandler):
         historico: list[tuple[str, str]] = []
         mensagens = dados.get("mensagens")
         if not isinstance(mensagens, list) or len(mensagens) > MAX_MENSAGENS:
-            self._json(400, {"erro": "Campo 'mensagens' em falta ou demasiado longo."})
+            self._json(400, {"erro": trad("Campo 'mensagens' em falta ou demasiado longo.")})
             return
         for m in mensagens:
             if not isinstance(m, dict):
@@ -201,8 +224,11 @@ class Pedido(BaseHTTPRequestHandler):
             if papel in ("user", "assistant") and texto:
                 historico.append((papel, texto))
         if not historico or historico[-1][0] != "user":
-            self._json(400, {"erro": "A última mensagem tem de ser do utilizador."})
+            self._json(400, {"erro": trad("A última mensagem tem de ser do utilizador.")})
             return
+        # Comandos em inglês (/voice on, /done 3...) viram o nome em português, como na janela.
+        # Texto livre e comandos em português ficam iguais.
+        historico[-1] = ("user", idioma.normalizar_comando(historico[-1][1]))
         modelo = dados.get("modelo")
         if modelo not in Estado.modelos:
             modelo = Estado.omissao
@@ -219,10 +245,10 @@ class Pedido(BaseHTTPRequestHandler):
             self._linha({"t": "fim", "v": pronta + self._vencidos()})
             self.wfile.write(b"0\r\n\r\n")
             self.wfile.flush()
-            registar(f"200 lembretes ({self._quem()})")
+            registar(trad("200 lembretes ({quem})", quem=self._quem()))
             return
         if not Estado.trinco.acquire(blocking=False):
-            self._json(429, {"erro": "O LaLa está a responder a outro pedido. Tenta daqui a pouco."})
+            self._json(429, {"erro": trad("O LaLa está a responder a outro pedido. Tenta daqui a pouco.")})
             return
 
         futuro = None
@@ -270,10 +296,10 @@ class Pedido(BaseHTTPRequestHandler):
                     ultimo = agora
             self.wfile.write(b"0\r\n\r\n")
             self.wfile.flush()
-            registar(f"200 conversa {modelo}{' +web' if web else ''} "
-                     f"{time.time() - inicio:.1f}s ({self._quem()})")
+            registar(trad("200 conversa {modelo}{web} {segundos}s ({quem})", modelo=modelo,
+                          web=" +web" if web else "", segundos=f"{time.time() - inicio:.1f}", quem=self._quem()))
         except (BrokenPipeError, ConnectionError, OSError):
-            registar(f"--- conversa interrompida pelo cliente ({self._quem()})")
+            registar(trad("--- conversa interrompida pelo cliente ({quem})", quem=self._quem()))
             self.close_connection = True
         finally:
             if futuro is not None and not futuro.done():
@@ -298,17 +324,18 @@ def _nome_tailscale() -> str:
 
 
 def main() -> int:
-    print("LaLa remoto — ponte local para a app Android\n")
+    usar_idioma_escolhido()
+    print(trad("LaLa remoto — ponte local para a app Android") + "\n")
     Estado.token = obter_token()
     Estado.motor = nucleo.Motor(Estado.fila)
     Estado.motor.submeter(Estado.motor.iniciar()).result(timeout=90)
     msg = Estado.fila.get(timeout=5)
     while msg[0] == "aviso":
-        print("AVISO:", msg[1])
+        print(trad("AVISO:"), msg[1])
         msg = Estado.fila.get(timeout=5)
     if msg[0] != "pronto":
-        print("Não consegui ligar ao Ollama local:", msg[1] if len(msg) > 1 else "")
-        print("Confirma que o Ollama está a correr e volta a abrir.")
+        print(trad("Não consegui ligar ao Ollama local:"), msg[1] if len(msg) > 1 else "")
+        print(trad("Confirma que o Ollama está a correr e volta a abrir."))
         return 1
     _, Estado.modelos, Estado.omissao, Estado.versao = msg
     if Estado.omissao not in Estado.modelos and Estado.modelos:
@@ -317,20 +344,24 @@ def main() -> int:
     try:
         servidor = ThreadingHTTPServer((ENDERECO, PORTA), Pedido)
     except OSError as exc:
-        print(f"Não consegui abrir {ENDERECO}:{PORTA} ({exc}). Já estará aberto noutra janela?")
+        print(trad("Não consegui abrir {endereco}:{porta} ({erro}). Já estará aberto noutra janela?",
+                   endereco=ENDERECO, porta=PORTA, erro=exc))
         return 1
     servidor.daemon_threads = True
 
     nome = _nome_tailscale()
-    url = f"https://{nome}" if nome else "(nome Tailscale não encontrado)"
-    print(f"  A escutar em     http://{ENDERECO}:{PORTA}  (só neste PC)")
-    print(f"  Modelo           {Estado.omissao}")
-    print(f"  Endereço na app  {url}")
-    print(f"  Código de acesso {Estado.token}")
+    url = f"https://{nome}" if nome else trad("(nome Tailscale não encontrado)")
+    # Rótulos alinhados em 17 colunas, nos dois idiomas.
+    print(trad("  A escutar em     http://{endereco}:{porta}  (só neste PC)", endereco=ENDERECO, porta=PORTA))
+    print(trad("  Modelo           {modelo}", modelo=Estado.omissao))
+    print(trad("  Endereço na app  {url}", url=url))
+    print(trad("  Código de acesso {token}", token=Estado.token))
     if nome:
-        print(f"\n  Ligação rápida   jarvis://ligar?url={quote(url, safe='')}&token={Estado.token}")
-    print("\n  O telemóvel só chega aqui se o `tailscale serve` estiver ativo (ver INSTALACAO.md).")
-    print("  Fecha esta janela (ou Ctrl+C) para desligar o acesso remoto.\n")
+        # O endereço jarvis:// é lido pela app: igual nos dois idiomas.
+        ligacao = f"jarvis://ligar?url={quote(url, safe='')}&token={Estado.token}"
+        print("\n" + trad("  Ligação rápida   {ligacao}", ligacao=ligacao))
+    print("\n" + trad("  O telemóvel só chega aqui se o `tailscale serve` estiver ativo (ver INSTALACAO.md)."))
+    print(trad("  Fecha esta janela (ou Ctrl+C) para desligar o acesso remoto.") + "\n")
     try:
         servidor.serve_forever()
     except KeyboardInterrupt:
@@ -341,7 +372,7 @@ def main() -> int:
             Estado.motor.submeter(Estado.motor.fechar()).result(timeout=3)
         except Exception:  # noqa: BLE001
             pass
-    print("Acesso remoto desligado.")
+    print(trad("Acesso remoto desligado."))
     return 0
 
 

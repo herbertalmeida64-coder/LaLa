@@ -10,6 +10,7 @@ A conta fica em ~/.openjarvis/email_conta.txt, escrito pelo próprio usuário:
     linha 2: a senha de app (não é a senha normal da conta)
     linha 3 (opcional): o servidor IMAP, se não for Gmail
 Nada do conteúdo dos e-mails é gravado em disco por este módulo.
+Os pedidos são entendidos em português e em inglês; as mensagens saem no idioma atual.
 """
 
 from __future__ import annotations
@@ -26,6 +27,9 @@ from datetime import datetime
 from email.header import decode_header, make_header
 from email.utils import parseaddr, parsedate_to_datetime
 from pathlib import Path
+
+import idioma
+from idioma import N_, trad
 
 ARQUIVO = Path(os.environ.get("OPENJARVIS_HOME") or (Path.home() / ".openjarvis")) / "email_conta.txt"
 SERVIDORES = {"gmail.com": "imap.gmail.com", "googlemail.com": "imap.gmail.com"}
@@ -60,22 +64,45 @@ RE_LISTAR = re.compile(
     r"chegou|chegaram|quais|algum|novos?)\b.{0,40}\be-?mails?\b|"
     r"\b(?:caixa\s+de\s+entrada|meus\s+e-?mails)\b")
 
+# Os mesmos pedidos em inglês ("/emails summary" já chega como "/emails resumo").
+RE_ESCREVER_EN = re.compile(r"\b(writ\w*|draft\w*|send(?:s|ing)?|repl(?:y|ies|ied|ying)|compos(?:e|ing)|"
+                            r"template\s+for|example\s+of|how\s+(?:to|do|can|should|would)\b)")
+RE_ABRIR_EN = re.compile(r"\b(?:open|read|show|summari[sz]e|display)\b.{0,20}\be-?mail\s+"
+                         r"(?:number\s+|no\.?\s+)?#?(\d{1,2})\b")
+RE_RESUMO_EN = re.compile(r"^/e-?mails?\s+summar\w*|\bsummar\w+\b.{0,40}\be-?mails\b|\b(?:inbox|e-?mail)\s+summary\b")
+# Estreito de propósito: "new e-mail address", "e-mail policy" e "inbox zero" são conversa, não pedido de leitura.
+_NAO_CAIXA_EN = (r"(?!\s+(?:address|addresses|policy|signature|template|format|etiquette|marketing|campaign|list|"
+                 r"client|server|account|provider))")
+RE_LISTAR_EN = re.compile(
+    r"^/e-?mails?\s*(?:new|unread)\s*$|"
+    r"\b(?:check|show|list|read|see|open|look\s+at)\s+(?:my|the|new|unread|latest|recent|\s)*(?:e-?mails?|inbox)\b"
+    + _NAO_CAIXA_EN + r"|"
+    r"\b(?:any|new|unread)\s+(?:new\s+|unread\s+)?e-?mails\b|"
+    r"\b(?:did\s+i\s+(?:get|receive)|have\s+i\s+(?:got|gotten|received)|do\s+i\s+have)\b.{0,20}\be-?mails?\b"
+    + _NAO_CAIXA_EN + r"|"
+    r"\bmy\s+(?:inbox|e-?mails?)\b" + _NAO_CAIXA_EN)
+
 
 def interpretar(pedido: str) -> tuple[str, int] | None:
     """("abrir", n) | ("resumo", 0) | ("listar", 0) | None se não for sobre ler e-mail."""
     sem = _sem_acentos(pedido.strip())
-    if not re.search(r"e-?mail|caixa\s+de\s+entrada", sem):
+    # Os padrões em inglês só valem com o LaLa em inglês: em português, um texto em inglês colado na conversa
+    # (com "e-mail" ou "inbox" no meio) é conversa para o modelo, como sempre foi.
+    en = idioma.ingles()
+    if not re.search(r"e-?mail|caixa\s+de\s+entrada" + (r"|inbox" if en else ""), sem):
         return None
-    m = RE_ABRIR.search(sem)
+    m = RE_ABRIR.search(sem) or (en and RE_ABRIR_EN.search(sem))
     if m:
-        return "abrir", int(m.group(1) or m.group(2))
+        return "abrir", int(next(g for g in m.groups() if g))
+    resumo = RE_RESUMO.search(sem) or (en and RE_RESUMO_EN.search(sem))
+    listar_ = RE_LISTAR.search(sem) or (en and RE_LISTAR_EN.search(sem))
     if sem.startswith("/"):
-        return ("resumo", 0) if RE_RESUMO.search(sem) else (("listar", 0) if RE_LISTAR.search(sem) else None)
-    if RE_ESCREVER.search(sem):
+        return ("resumo", 0) if resumo else (("listar", 0) if listar_ else None)
+    if RE_ESCREVER.search(sem) or (en and RE_ESCREVER_EN.search(sem)):
         return None  # pedir ajuda para escrever um e-mail é conversa normal
-    if RE_RESUMO.search(sem):
+    if resumo:
         return "resumo", 0
-    if RE_LISTAR.search(sem):
+    if listar_:
         return "listar", 0
     return None
 
@@ -98,7 +125,7 @@ def conta() -> tuple[str, str, str] | None:
     return endereco, senha, servidor
 
 
-COMO_CONFIGURAR = (
+COMO_CONFIGURAR = N_(
     "Ainda não tenho acesso ao seu e-mail. Para ligar (só leitura):\n\n"
     "1. Na sua conta Google, ative a verificação em duas etapas e crie uma **senha de app** "
     "(myaccount.google.com/apppasswords).\n"
@@ -111,12 +138,13 @@ COMO_CONFIGURAR = (
 def _ligar() -> imaplib.IMAP4_SSL:
     dados = conta()
     if dados is None:
-        raise ErroEmail(COMO_CONFIGURAR)
+        raise ErroEmail(trad(COMO_CONFIGURAR))
     endereco, senha, servidor = dados
     try:
         caixa = imaplib.IMAP4_SSL(servidor, 993, ssl_context=ssl.create_default_context(), timeout=TEMPO)
     except (OSError, imaplib.IMAP4.error) as exc:
-        raise ErroEmail(f"Não consegui ligar ao servidor de e-mail ({type(exc).__name__}).") from None
+        raise ErroEmail(trad("Não consegui ligar ao servidor de e-mail ({tipo}).",
+                             tipo=type(exc).__name__)) from None
     try:
         caixa.login(endereco, senha)
     except imaplib.IMAP4.error:
@@ -125,12 +153,12 @@ def _ligar() -> imaplib.IMAP4_SSL:
         except Exception:  # noqa: BLE001
             pass
         # A mensagem do servidor não é repetida: pode trazer dados da conta.
-        raise ErroEmail("O servidor recusou o acesso. Confira o endereço e a senha de app em "
-                        "`email_conta.txt` (tem de ser uma senha de app, não a senha normal).") from None
+        raise ErroEmail(trad("O servidor recusou o acesso. Confira o endereço e a senha de app em "
+                             "`email_conta.txt` (tem de ser uma senha de app, não a senha normal).")) from None
     estado, _ = caixa.select("INBOX", readonly=True)
     if estado != "OK":
         _fechar(caixa)
-        raise ErroEmail("Não consegui abrir a caixa de entrada em modo de leitura.")
+        raise ErroEmail(trad("Não consegui abrir a caixa de entrada em modo de leitura."))
     return caixa
 
 
@@ -157,10 +185,10 @@ def _quando(valor: str) -> str:
         return ""
     dias = (datetime.now().date() - data.date()).days
     if dias == 0:
-        return f"hoje {data:%H:%M}"
+        return trad("hoje {hora}", hora=f"{data:%H:%M}")
     if dias == 1:
-        return f"ontem {data:%H:%M}"
-    return f"{data:%d/%m %H:%M}"
+        return trad("ontem {hora}", hora=f"{data:%H:%M}")
+    return idioma.data_curta(data)   # pt "06/12 09:57" / en "Dec 6, 09:57"
 
 
 def _texto_do_corpo(mensagem) -> str:
@@ -197,8 +225,8 @@ def _buscar_cabecalhos(caixa, uids: list[bytes]) -> list[dict]:
         bruto = next((d[1] for d in dados or [] if isinstance(d, tuple)), b"") if estado == "OK" else b""
         m = email.message_from_bytes(bruto, policy=email.policy.compat32)
         nome, endereco = parseaddr(_cabecalho(m.get("From")))
-        itens.append({"uid": uid, "de": (nome or endereco or "(sem remetente)")[:60],
-                      "assunto": (_cabecalho(m.get("Subject")) or "(sem assunto)")[:110],
+        itens.append({"uid": uid, "de": (nome or endereco or trad("(sem remetente)"))[:60],
+                      "assunto": (_cabecalho(m.get("Subject")) or trad("(sem assunto)"))[:110],
                       "quando": _quando(str(m.get("Date") or ""))})
     return itens
 
@@ -221,7 +249,7 @@ def listar() -> tuple[list[dict], bool]:
             item["total"] = len(dados[0].split()) if nao_lidas else 0
         return itens, nao_lidas
     except (imaplib.IMAP4.error, OSError) as exc:
-        raise ErroEmail(f"A leitura da caixa de entrada falhou ({type(exc).__name__}).") from None
+        raise ErroEmail(trad("A leitura da caixa de entrada falhou ({tipo}).", tipo=type(exc).__name__)) from None
     finally:
         _fechar(caixa)
 
@@ -231,7 +259,8 @@ def abrir(numero: int) -> dict:
     if not _ultima_lista:
         listar()
     if not 1 <= numero <= len(_ultima_lista):
-        raise ErroEmail(f"Não tenho um e-mail número {numero} na última lista. Peça `/emails` de novo.")
+        raise ErroEmail(trad("Não tenho um e-mail número {numero} na última lista. Peça `/emails` de novo.",
+                             numero=numero))
     uid = _ultima_lista[numero - 1]
     caixa = _ligar()
     try:
@@ -242,7 +271,7 @@ def abrir(numero: int) -> dict:
         item["texto"] = _texto_do_corpo(mensagem)
         return item
     except (imaplib.IMAP4.error, OSError) as exc:
-        raise ErroEmail(f"Não consegui ler esse e-mail ({type(exc).__name__}).") from None
+        raise ErroEmail(trad("Não consegui ler esse e-mail ({tipo}).", tipo=type(exc).__name__)) from None
     finally:
         _fechar(caixa)
 
@@ -262,15 +291,19 @@ def com_trechos(maximo: int = 6, tamanho: int = 350) -> list[dict]:
 
 def lista_em_texto(itens: list[dict], nao_lidas: bool) -> str:
     if not itens:
-        return MARCA + "A caixa de entrada está vazia."
+        return MARCA + trad("A caixa de entrada está vazia.")
     total = itens[0].get("total") or len(itens)
-    titulo = (f"**Caixa de entrada: {total} não lido{'s' if total != 1 else ''}**" if nao_lidas
-              else "**Nenhum e-mail não lido. Estes são os mais recentes:**")
+    if not nao_lidas:
+        titulo = trad("**Nenhum e-mail não lido. Estes são os mais recentes:**")
+    elif total != 1:
+        titulo = trad("**Caixa de entrada: {total} não lidos**", total=total)
+    else:
+        titulo = trad("**Caixa de entrada: {total} não lido**", total=total)
     linhas = [MARCA + titulo, ""]
     for n, i in enumerate(itens, 1):
         linhas.append(f"{n}. **{i['de']}** — {i['assunto']}" + (f" ({i['quando']})" if i["quando"] else ""))
     if nao_lidas and total > len(itens):
-        linhas.append(f"\nMostrei os {len(itens)} mais recentes.")
-    linhas.append("\nPara abrir um: `/email 2`. Para um resumo de todos: `/emails resumo`. "
-                  "Eu só leio: nada é marcado como lido, respondido ou apagado.")
+        linhas.append("\n" + trad("Mostrei os {n} mais recentes.", n=len(itens)))
+    linhas.append("\n" + trad("Para abrir um: `/email 2`. Para um resumo de todos: `/emails resumo`. "
+                              "Eu só leio: nada é marcado como lido, respondido ou apagado."))
     return "\n".join(linhas)

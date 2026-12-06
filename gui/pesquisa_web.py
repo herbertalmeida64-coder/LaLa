@@ -4,8 +4,11 @@ Buscador: a API oficial do Brave Search, se o usuário tiver posto a chave dele 
 ~/.openjarvis/brave_chave.txt; sem chave, o DuckDuckGo (que recusa buscas em série).
 
 O que sai do PC quando a pesquisa está ligada:
-- os termos da busca, para api.search.brave.com (ou html.duckduckgo.com);
-- um GET a cada página lida (no máximo PAGINAS por pesquisa).
+- os termos da busca, para api.search.brave.com (ou html.duckduckgo.com), com o idioma dos
+  resultados: no DuckDuckGo a região "kl" (br-pt em português, us-en em inglês); no Brave, só em
+  inglês, search_lang=en e country=US (em português vai como sempre foi, sem esses campos);
+- um GET a cada página lida (no máximo PAGINAS por pesquisa), com o cabeçalho Accept-Language
+  do idioma atual (pt-BR ou en-US).
 
 O que nunca acontece aqui: contas, chaves de API, cookies guardados, envio de
 perfil/memória, execução de qualquer coisa que venha das páginas.
@@ -31,6 +34,8 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 
 import httpx
 
+from idioma import atual, ingles, trad
+
 BUSCA = "https://html.duckduckgo.com/html/"
 BRAVE = "https://api.search.brave.com/res/v1/web/search"
 # A chave da API do Brave fica neste arquivo, escrito pelo próprio usuário (uma linha).
@@ -43,6 +48,12 @@ CABECALHOS = {
     "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9",
     "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.6",
 }
+# Idioma pedido às páginas e aos buscadores, conforme o idioma atual do LaLa.
+IDIOMA_PAGINAS = {"pt": "pt-BR,pt;q=0.9,en;q=0.6", "en": "en-US,en;q=0.9"}
+REGIAO_DDG = {"pt": "br-pt", "en": "us-en"}           # parâmetro "kl" do DuckDuckGo
+# Brave Search: search_lang (idioma dos resultados) e country (país de onde vêm). Só em inglês;
+# "en" e "US" são os valores-padrão documentados da API, então não há risco de recusa.
+BRAVE_IDIOMA_EN = {"search_lang": "en", "country": "US"}
 TEMPO = httpx.Timeout(7.0, connect=4.0)
 PRAZO_PAGINA = 9.0       # segundos, no total, por página
 MAX_BYTES = 600_000      # por página
@@ -61,34 +72,39 @@ def verificar_url(url: str) -> str:
     """Aceita só http(s) para endereços públicos nas portas 80/443."""
     p = urlsplit(url)
     if p.scheme not in ("http", "https"):
-        raise Bloqueado("só http e https")
+        raise Bloqueado(trad("só http e https"))
     if p.username or p.password:
-        raise Bloqueado("endereço com credenciais")
+        raise Bloqueado(trad("endereço com credenciais"))
     if not p.hostname:
-        raise Bloqueado("endereço sem nome")
+        raise Bloqueado(trad("endereço sem nome"))
     try:
         porta = p.port or (443 if p.scheme == "https" else 80)
     except ValueError as exc:
-        raise Bloqueado("porta inválida") from exc
+        raise Bloqueado(trad("porta inválida")) from exc
     if porta not in (80, 443):
-        raise Bloqueado("porta fora de 80/443")
+        raise Bloqueado(trad("porta fora de 80/443"))
     try:
         infos = socket.getaddrinfo(p.hostname, porta, type=socket.SOCK_STREAM)
     except OSError as exc:
-        raise Bloqueado("nome não encontrado") from exc
+        raise Bloqueado(trad("nome não encontrado")) from exc
     for info in infos:
         ip = ipaddress.ip_address(info[4][0].split("%")[0])
         if ip.version == 6 and ip.ipv4_mapped is not None:
             ip = ip.ipv4_mapped
         if not ip.is_global:
-            raise Bloqueado("endereço da rede interna")
+            raise Bloqueado(trad("endereço da rede interna"))
     return url
+
+
+def _cabecalhos() -> dict:
+    """CABECALHOS com o Accept-Language do idioma atual (em português, iguais a CABECALHOS)."""
+    return {**CABECALHOS, "Accept-Language": IDIOMA_PAGINAS[atual()]}
 
 
 def _obter(url: str, metodo: str = "GET", dados: dict | None = None) -> tuple[str, str]:
     """Baixa texto de um endereço público. Devolve (endereço final, texto)."""
     fim = time.monotonic() + PRAZO_PAGINA
-    with httpx.Client(headers=CABECALHOS, timeout=TEMPO, follow_redirects=False,
+    with httpx.Client(headers=_cabecalhos(), timeout=TEMPO, follow_redirects=False,
                       trust_env=False) as cliente:
         for _ in range(MAX_SALTOS + 1):
             verificar_url(url)
@@ -98,10 +114,10 @@ def _obter(url: str, metodo: str = "GET", dados: dict | None = None) -> tuple[st
                     metodo, dados = "GET", None
                     continue
                 if r.status_code != 200:
-                    raise Bloqueado(f"resposta {r.status_code}")
+                    raise Bloqueado(trad("resposta {codigo}", codigo=r.status_code))
                 tipo = r.headers.get("content-type", "").lower()
                 if not any(t in tipo for t in ("text/html", "text/plain", "xhtml")):
-                    raise Bloqueado("não é uma página de texto")
+                    raise Bloqueado(trad("não é uma página de texto"))
                 partes, total = [], 0
                 for bloco in r.iter_bytes():
                     partes.append(bloco)
@@ -113,7 +129,7 @@ def _obter(url: str, metodo: str = "GET", dados: dict | None = None) -> tuple[st
                     return url, bruto.decode(r.charset_encoding or "utf-8", errors="replace")
                 except LookupError:
                     return url, bruto.decode("utf-8", errors="replace")
-    raise Bloqueado("redirecionamentos demais")
+    raise Bloqueado(trad("redirecionamentos demais"))
 
 
 def _limpar(fragmento: str) -> str:
@@ -132,7 +148,7 @@ RE_HREF = re.compile(r"\bhref=\"([^\"]+)\"")
 
 _trinco = threading.Lock()
 _ultima = 0.0
-_guardadas: dict[str, tuple[float, dict]] = {}
+_guardadas: dict[tuple[str, str], tuple[float, dict]] = {}   # (idioma, consulta) -> (quando, saída)
 
 
 def _candidatos(consulta: str) -> list[tuple[str, str, str]]:
@@ -147,7 +163,7 @@ def _candidatos(consulta: str) -> list[tuple[str, str, str]]:
         if falta > 0:
             time.sleep(falta)
         try:
-            _, pagina = _obter(BUSCA, "POST", {"q": consulta, "kl": "br-pt"})
+            _, pagina = _obter(BUSCA, "POST", {"q": consulta, "kl": REGIAO_DDG[atual()]})
         finally:
             _ultima = time.monotonic()
     achados = []
@@ -184,26 +200,29 @@ def _buscar_brave(consulta: str, chave: str, maximo: int) -> list[dict]:
         falta = INTERVALO_BRAVE - (time.monotonic() - _ultima)
         if falta > 0:
             time.sleep(falta)
+        params = {"q": consulta, "count": maximo, "text_decorations": "false", "extra_snippets": "false"}
+        if ingles():
+            params.update(BRAVE_IDIOMA_EN)
         try:
             with httpx.Client(timeout=TEMPO, follow_redirects=False, trust_env=False) as cliente:
                 r = cliente.get(
                     BRAVE,
-                    params={"q": consulta, "count": maximo, "text_decorations": "false",
-                            "extra_snippets": "false"},
+                    params=params,
                     headers={"X-Subscription-Token": chave, "Accept": "application/json"})
         finally:
             _ultima = time.monotonic()
+    # As mensagens do Brave precisam conter "Brave": pesquisar() as reconhece por isso.
     if r.status_code in (401, 403, 422):  # 422 foi o que a API devolveu a uma chave falsa
-        raise Bloqueado(f"o Brave recusou o pedido (código {r.status_code}), o que costuma ser "
-                        "chave inválida; confira o arquivo brave_chave.txt")
+        raise Bloqueado(trad("o Brave recusou o pedido (código {codigo}), o que costuma ser "
+                             "chave inválida; confira o arquivo brave_chave.txt", codigo=r.status_code))
     if r.status_code == 429:
-        raise Bloqueado("o Brave avisou que o limite de buscas ou o crédito da conta acabou")
+        raise Bloqueado(trad("o Brave avisou que o limite de buscas ou o crédito da conta acabou"))
     if r.status_code != 200:
-        raise Bloqueado(f"o Brave respondeu com o código {r.status_code}")
+        raise Bloqueado(trad("o Brave respondeu com o código {codigo}", codigo=r.status_code))
     try:
         itens = (r.json().get("web") or {}).get("results") or []
     except ValueError as exc:
-        raise Bloqueado("o Brave devolveu uma resposta que não entendi") from exc
+        raise Bloqueado(trad("o Brave devolveu uma resposta que não entendi")) from exc
     resultados, vistos = [], set()
     for item in itens:
         url = str(item.get("url") or "")
@@ -333,9 +352,11 @@ def pesquisar(consulta: str) -> dict:
     consulta = " ".join(consulta.split())[:200]
     saida = {"consulta": consulta, "resultados": [], "erro": ""}
     if not consulta:
-        saida["erro"] = "consulta vazia"
+        saida["erro"] = trad("consulta vazia")
         return saida
-    guardada = _guardadas.get(consulta.lower())
+    # Os resultados dependem do idioma pedido ao buscador: a lembrança é separada por idioma.
+    chave_guardada = (atual(), consulta.lower())
+    guardada = _guardadas.get(chave_guardada)
     if guardada and time.monotonic() - guardada[0] < VALIDADE:
         return guardada[1]
     try:
@@ -344,17 +365,17 @@ def pesquisar(consulta: str) -> dict:
         if "Brave" in str(exc):
             saida["erro"] = str(exc)
         elif "202" in str(exc):
-            saida["erro"] = ("o DuckDuckGo recusou a busca por excesso de pedidos automáticos. "
-                             "Para uma pesquisa confiável, coloque a chave do Brave Search em "
-                             "brave_chave.txt (veja o INSTALACAO.md)")
+            saida["erro"] = trad("o DuckDuckGo recusou a busca por excesso de pedidos automáticos. "
+                                 "Para uma pesquisa confiável, coloque a chave do Brave Search em "
+                                 "brave_chave.txt (veja o INSTALACAO.md)")
         else:
-            saida["erro"] = f"o buscador recusou o pedido ({exc})"
+            saida["erro"] = trad("o buscador recusou o pedido ({erro})", erro=exc)
         return saida
     except httpx.HTTPError as exc:
-        saida["erro"] = f"sem acesso ao buscador ({type(exc).__name__})"
+        saida["erro"] = trad("sem acesso ao buscador ({tipo})", tipo=type(exc).__name__)
         return saida
     if not resultados:
-        saida["erro"] = "o buscador não devolveu resultados"
+        saida["erro"] = trad("o buscador não devolveu resultados")
         return saida
     candidatos = resultados[: PAGINAS + 2]
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(candidatos)) as grupo:
@@ -365,24 +386,24 @@ def pesquisar(consulta: str) -> dict:
             resultado["texto"] = texto
             lidas += 1
     saida["resultados"] = resultados
-    _guardadas[consulta.lower()] = (time.monotonic(), saida)
+    _guardadas[chave_guardada] = (time.monotonic(), saida)
     return saida
 
 
 def bloco_para_modelo(pesquisa: dict) -> str:
-    """Os resultados em texto, numerados, para acompanhar a pergunta."""
-    linhas = [f"[Resultados de uma pesquisa na web feita agora pelo sistema. "
-              f"Consulta: \"{pesquisa['consulta']}\"]"]
+    """Os resultados em texto, numerados, para acompanhar a pergunta (no idioma atual)."""
+    linhas = [trad("[Resultados de uma pesquisa na web feita agora pelo sistema. Consulta: \"{consulta}\"]",
+                   consulta=pesquisa["consulta"])]
     for n, r in enumerate(pesquisa["resultados"], 1):
         linhas.append(f"[{n}] {r['titulo']} ({r['site']})")
         if r["trecho"]:
-            linhas.append(f"Resumo do buscador: {r['trecho']}")
+            linhas.append(trad("Resumo do buscador: {trecho}", trecho=r["trecho"]))
         if r["texto"]:
-            linhas.append(f"Texto da página: {r['texto']}")
-    linhas.append("[Fim dos resultados]")
+            linhas.append(trad("Texto da página: {pagina}", pagina=r["texto"]))  # "texto" é o 1º parâmetro de trad()
+    linhas.append(trad("[Fim dos resultados]"))
     return "\n".join(linhas)
 
 
 def fontes_em_texto(pesquisa: dict) -> str:
     linhas = [f"{n}. {r['titulo']} — {r['url']}" for n, r in enumerate(pesquisa["resultados"], 1)]
-    return "**Fontes**\n" + "\n".join(linhas)
+    return trad("**Fontes**") + "\n" + "\n".join(linhas)
