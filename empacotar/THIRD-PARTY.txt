@@ -1,0 +1,47 @@
+LaLa - third-party components / componentes de terceiros
+
+=== English ===
+
+Included in this package
+- OpenJarvis v1.0.4 - https://github.com/open-jarvis/OpenJarvis - Apache License 2.0 (OpenJarvis\LICENSE).
+  Unmodified: no OpenJarvis file was changed. LaLa only adds the gui\ and ponte\ folders and the scripts next
+  to this file. See NOTICE.txt.
+
+Installed by Instalar.ps1 on your PC (downloaded during installation, not redistributed in this package)
+- Python libraries from OpenJarvis's lock file (pypi.org), each under its own license.
+- manifold3d 3.5.5 - Apache License 2.0 (as declared on PyPI) - used by the 3D-printed parts feature (/part).
+- pypdf, cryptography, onnxruntime, piper-tts, faster-whisper, ctranslate2, tokenizers, av, huggingface-hub,
+  sounddevice, cffi, pycparser, kokoro-onnx - each under the license declared on PyPI (not reviewed here).
+- Piper voices (rhasspy/piper-voices on huggingface.co; repository license: MIT):
+  - "Faber" (Brazilian Portuguese): its model card lists a CC0 dataset; it was fine-tuned from a base model
+    trained on Hi-Fi TTS, whose license was not reviewed here.
+  - "LJ Speech" (English, optional): trained from scratch on the public-domain LJ Speech dataset.
+- faster-whisper "small" model (Systran, huggingface.co): license not reviewed here.
+- Ollama models (qwen3.5, qwen2.5-coder, qwen3-embedding): each under the license on its model page; not
+  reviewed here.
+
+Not included
+- Blender (GPL): LaLa calls it only if you already have it installed; it is never bundled.
+
+=== Português ===
+
+Incluído neste pacote
+- OpenJarvis v1.0.4 - https://github.com/open-jarvis/OpenJarvis - Apache License 2.0 (OpenJarvis\LICENSE).
+  Sem alterações: nenhum arquivo do OpenJarvis foi mudado. O LaLa só acrescenta as pastas gui\ e ponte\ e os
+  scripts ao lado deste arquivo. Veja o NOTICE.txt.
+
+Instalados pelo Instalar.ps1 no seu PC (baixados na instalação, não redistribuídos neste pacote)
+- Bibliotecas Python do arquivo de travamento do OpenJarvis (pypi.org), cada uma com a sua licença.
+- manifold3d 3.5.5 - Apache License 2.0 (como declarado no PyPI) - usada pelas peças para impressão 3D (/peca).
+- pypdf, cryptography, onnxruntime, piper-tts, faster-whisper, ctranslate2, tokenizers, av, huggingface-hub,
+  sounddevice, cffi, pycparser, kokoro-onnx - cada uma com a licença declarada no PyPI (não revisada aqui).
+- Vozes do Piper (rhasspy/piper-voices no huggingface.co; licença do repositório: MIT):
+  - "Faber" (português do Brasil): o cartão do modelo cita um conjunto de dados CC0; foi ajustada a partir de
+    um modelo-base treinado com o Hi-Fi TTS, cuja licença não foi revisada aqui.
+  - "LJ Speech" (inglês, opcional): treinada do zero com o conjunto LJ Speech, de domínio público.
+- Modelo "small" do faster-whisper (Systran, huggingface.co): licença não revisada aqui.
+- Modelos do Ollama (qwen3.5, qwen2.5-coder, qwen3-embedding): cada um com a licença da sua página; não
+  revisadas aqui.
+
+Não incluído
+- Blender (GPL): o LaLa só o chama se você já o tiver instalado; ele nunca vai no pacote.

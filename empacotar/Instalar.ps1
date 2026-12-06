@@ -103,6 +103,8 @@ else {
             "uv sync --frozen --no-dev --python `"$python`"     (inside OpenJarvis)"
     Mostrar 'uv pip install pypdf==7.2.0 cryptography==51.0.0   (leitura de PDF na busca em documentos)' `
             'uv pip install pypdf==7.2.0 cryptography==51.0.0   (PDF reading for document search)'
+    Mostrar 'uv pip install manifold3d==3.5.5   (peças para impressão 3D: /peca)' `
+            'uv pip install manifold3d==3.5.5   (3D-printed parts: /part)'
     if (-not (Perguntar 'Instalar agora?' 'Install now?')) { Aviso 'Instalação cancelada.' 'Installation canceled.'; exit 1 }
     $env:UV_PYTHON_DOWNLOADS = 'never'
     $env:SETUPTOOLS_SCM_PRETEND_VERSION = '1.0.4'   # o pacote vem sem a pasta .git; a versão é informada aqui
@@ -112,6 +114,11 @@ else {
         if ($LASTEXITCODE -ne 0) { throw (Msg 'O uv sync falhou; veja a mensagem acima.' 'uv sync failed; see the message above.') }
         & uv pip install --python $venvPy 'pypdf==7.2.0' 'cryptography==51.0.0'
         if ($LASTEXITCODE -ne 0) { throw (Msg 'A instalação do pypdf/cryptography falhou.' 'Installing pypdf/cryptography failed.') }
+        # Correções de segurança das dependências do OpenJarvis e a manifold3d (peças 3D), versões e hashes fixos
+        # em requisitos-ambiente.txt: o uv recusa qualquer arquivo diferente do publicado.
+        & uv pip install --python $venvPy --no-deps --require-hashes -r (Join-Path $raiz 'requisitos-ambiente.txt')
+        if ($LASTEXITCODE -ne 0) { Aviso 'As atualizações de segurança/manifold3d falharam; o LaLa funciona, mas fica com as versões antigas.' `
+                                         'The security updates/manifold3d failed; LaLa works, but keeps the older versions.' }
     } finally { Pop-Location }
     $importado = Msg 'openjarvis importado de' 'openjarvis imported from'
     & $venvPy -c "import openjarvis; print('   $importado', openjarvis.__file__)"
@@ -220,9 +227,8 @@ else {
     if (Perguntar 'Instalar a voz agora?' 'Install the voice now?') {
         New-Item -ItemType Directory -Force $libs, (Join-Path $voz 'whisper-small') | Out-Null
         & uv pip install --python $venvPy 'kokoro-onnx==0.6.1'
-        & uv pip install --python $venvPy --target $libs --no-deps 'onnxruntime==1.32.0' 'piper-tts==1.8.0' `
-            'faster-whisper==1.2.1' 'ctranslate2==4.9.1' 'tokenizers==0.23.3' 'av==19.0.2' 'huggingface-hub==2.5.0' `
-            'sounddevice==0.5.6' 'cffi==2.1.1' 'pycparser==3.12'
+        # versões e hashes fixos em requisitos-voz.txt (onnxruntime, piper-tts, faster-whisper e o que elas usam)
+        & uv pip install --python $venvPy --target $libs --no-deps --require-hashes -r (Join-Path $raiz 'requisitos-voz.txt')
         if ($LASTEXITCODE -ne 0) { Aviso 'As bibliotecas de voz falharam; o resto do LaLa funciona sem elas.' 'The voice libraries failed; the rest of LaLa works without them.' }
         $baixar = @(
             @{ de = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx';      para = 'pt_BR-faber-medium.onnx' },

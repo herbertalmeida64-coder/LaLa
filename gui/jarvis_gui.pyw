@@ -79,6 +79,8 @@ CAPACIDADES = N_(
     "bloco; o usuário grava com `/salvar` e compacta com `/zip`. Skills: `/skills`.\n"
     "- Contas exatas: `/calc`, `/converter`, `/dias`, `/fv`, `/strings`, `/queda`, `/ohm` (lista em `/ferramentas`). "
     "Você erra contas longas: quando o resultado importa, mostre a conta e indique o comando para conferir.\n"
+    "- Peças para impressão 3D (Anycubic Kobra S1): `/peca <descrição com as medidas>` gera os arquivos .3mf e .stl; "
+    "o usuário imprime pelo Anycubic Slicer Next.\n"
     "Se o usuário pedir uma dessas coisas em texto livre e a mensagem chegou até você, o sistema não "
     "reconheceu o pedido: ensine o comando. Nunca diga que criou, abriu, enviou ou gravou algo."
 )
@@ -121,6 +123,14 @@ def _modulo(nome: str):
     return importlib.import_module(nome)
 
 
+def _peca3d():
+    """O módulo de peças 3D, ou None se ele não veio no pacote (sem ele, o resto do LaLa segue igual)."""
+    try:
+        return _modulo("impressao3d")
+    except ImportError:
+        return None
+
+
 def _pesquisa_web():
     return _modulo("pesquisa_web")
 
@@ -151,6 +161,9 @@ AJUDA = N_(
     "- `/ferramentas` (ou o botão **Ferramentas**, Ctrl+T) — a biblioteca completa. Exemplos: `/calc 15% de 380`, "
     "`/converter 12 kWh em MJ`, `/dias hoje + 45`, `/fv consumo=650 hsp=5,2 modulo=550`, `/strings`, `/queda`, `/ohm`, "
     "`/hash`, `/pasta`, `/json`.\n\n"
+    "**Peças para impressão 3D** (Anycubic Kobra S1)\n"
+    "- `/peca <o que você precisa, com as medidas>` — projeta a peça e grava `.3mf` e `.stl`. `/peca ajustar <mudança>`, "
+    "`/peca abrir`, `/peca ver`; detalhes em `/peca ajuda`.\n\n"
     "**Lembretes e tarefas**\n"
     "- `/lembrete amanhã às 9h ligar para o cliente`, `/tarefa comprar cabo solar`\n"
     "- `/lembretes`, `/feito 3`, `/apagar 3`\n\n"
@@ -201,6 +214,9 @@ def comando_local(pedido: str, canal: str = "pc") -> str | None:
         if pronta is None:
             # Biblioteca de ferramentas: /ferramentas, /calc, /converter, /dias, /fv, /strings, /queda, /ohm...
             pronta = _modulo("ferramentas").comando(pedido, canal)
+        if pronta is None:
+            # Peças 3D, comandos rápidos: /peca ajuda, ver, abrir, pasta, motor (o resto vai para o motor)
+            pronta = _peca3d().comando(pedido, canal) if _peca3d() else None
     except Exception as exc:  # noqa: BLE001
         return trad("O comando falhou: {tipo}: {erro}", tipo=type(exc).__name__, erro=exc)
     if pronta is not None:
@@ -913,6 +929,56 @@ class Motor:
         except Exception as exc:  # noqa: BLE001
             self.saida.put(("erro", f"{type(exc).__name__}: {exc}"))
 
+    async def _peca(self, pedido: dict, build: dict) -> list[str]:
+        """Peça para impressão 3D: o modelo escreve a receita (JSON), o LaLa confere, monta e grava .3mf/.stl.
+
+        Nada do que o modelo escreve é executado: a receita só pode usar a lista fechada de operações."""
+        imp = _modulo("impressao3d")
+        usados: list[str] = []
+        try:
+            if pedido["modo"] == "arquivo":
+                self.saida.put(("etapa", trad("Lendo a receita")))
+                receita = json.loads(Path(pedido["caminho"]).read_text(encoding="utf-8"))
+            else:
+                if pedido["modo"] == "ajustar" and not pedido.get("anterior"):
+                    self.saida.put(("pedaco", trad("Ainda não há peça para ajustar. Peça uma com "
+                                                   "`/peca <o que você precisa>`.")))
+                    return []
+                if not pedido.get("texto"):
+                    self.saida.put(("pedaco", trad(imp.AJUDA)))
+                    return []
+                cfg = {**self._papel(build, "programador"), "temperatura": 0.2}
+                usados.append(cfg["modelo"])
+                self.saida.put(("etapa", trad("Projetando a peça")))
+                conversa = [("user", imp.mensagem_para_o_modelo(pedido))]
+                imp.anotar(f"PEDIDO ({pedido['modo']}): {pedido.get('texto', '')}", novo=True)
+                for tentativa in range(2):  # uma segunda chance, mostrando o erro ao modelo
+                    resposta = await self._gerar(self._mensagens(imp.instrucao(), conversa), cfg, limite=4096)
+                    imp.anotar(f"RESPOSTA {tentativa + 1}:\n{resposta}")
+                    try:
+                        receita = imp.extrair_receita(resposta)
+                        self.saida.put(("etapa", trad("Montando a peça e gravando os arquivos")))
+                        info = await asyncio.to_thread(imp.construir, receita)
+                        break
+                    except imp.ErroReceita as exc:
+                        imp.anotar(f"ERRO {tentativa + 1}: {exc}")
+                        if tentativa:
+                            raise
+                        self.saida.put(("etapa", trad("Corrigindo a receita")))
+                        conversa += [("assistant", resposta),
+                                     ("user", trad("A receita teve este problema: {erro}\nResponda de novo só com o "
+                                                   "JSON completo e corrigido.", erro=exc))]
+                self.saida.put(("pedaco", imp.relatorio(info)))
+                return usados
+            self.saida.put(("etapa", trad("Montando a peça e gravando os arquivos")))
+            info = await asyncio.to_thread(imp.construir, receita)
+            self.saida.put(("pedaco", imp.relatorio(info)))
+        except imp.ErroReceita as exc:
+            self.saida.put(("pedaco", trad("Não consegui montar a peça: {erro}", erro=exc)))
+        except (OSError, ValueError) as exc:
+            self.saida.put(("pedaco", trad("Não consegui ler a receita: {erro}", erro=exc)))
+        return usados
+
     async def _codar(self, pedido: str, build: dict) -> list[str]:
         """Oficina de código: acha os arquivos, pede a edição e prepara uma CÓPIA verificada.
 
@@ -1415,6 +1481,13 @@ class Motor:
             # a conversa guarda o que a pessoa digitou (/code, /explain...); a lógica usa o comando em português
             pedido = idioma.normalizar_comando(historico[-1][1])
             historico = sem_emails(historico[:-1]) + [historico[-1]]
+            peca = _peca3d().pedido_com_modelo(pedido) if _peca3d() else None
+            if peca is not None:
+                usados = await self._peca(peca, build)
+                self.saida.put(("info", {"modo": "rapido", "tipo": "codigo", "modelos": usados,
+                                         "web": False, "segundos": round(_t.time() - inicio, 1)}))
+                self.saida.put(("fim", None))
+                return
             codar = re.match(r"^\s*/codar\s+(.{3,})$", pedido, re.S | re.I)
             if codar:
                 usados = await self._codar(codar.group(1).strip(), build)

@@ -110,6 +110,13 @@ Experimental features are marked.
   language.
 - F2 speaks once; F3 opens a continuous voice chat.
 
+**3D-printed parts (Anycubic Kobra S1)**
+- `/part <what you need, with measurements>`: the model writes a recipe from a closed list of shapes (no code is
+  run), LaLa checks it, builds a closed solid (manifold3d; Blender as fallback) and saves `.3mf` and `.stl` ready
+  for Anycubic Slicer Next, sitting on the bed and checked against the 250 × 250 × 250 mm volume.
+- Reports size, weight and filament, with print tips; `/part adjust`, `/part view` (preview rendered by Blender,
+  if installed), `/part open` (opens it in Anycubic Slicer Next).
+
 **Other**
 - Reminders and tasks in a local file, with no Windows service.
 - E-mail over IMAP, **read-only**, with an app password.
@@ -276,6 +283,7 @@ choose the app language: LaLa asks on first use.
 | Reminders | `/reminder`, `/task`, `/reminders`, `/done`, `/delete` |
 | Projects and code | `/projects`, `/project`, `/code`, `/apply`, `/discard`, `/undo`, `/index`, `/search`, `/explain`, `/ask` |
 | E-mail | `/emails`, `/email <n>`, `/emails summary` |
+| 3D parts | `/part <description>`, `/part adjust`, `/part view`, `/part open`, `/part folder`, `/part engine` |
 | PC and browser | `/pc`, `/do`, `/allow`, `/allowed`, `/block`, `/browse …` (only with "Control the PC" on) |
 
 The Portuguese names work too (`/ajuda`, `/salvar`, `/lembrete`…).
@@ -494,6 +502,13 @@ O que é experimental está marcado.
 - Entende a fala pelo microfone com o faster-whisper (modelo small, no processador), no idioma escolhido.
 - F2 fala uma vez; F3 abre a conversa contínua por voz.
 
+**Peças para impressão 3D (Anycubic Kobra S1)**
+- `/peca <o que você precisa, com as medidas>`: o modelo escreve uma receita com uma lista fechada de formas
+  (nada é executado), o LaLa confere, monta um sólido fechado (manifold3d; Blender como reserva) e grava `.3mf` e
+  `.stl` prontos para o Anycubic Slicer Next, apoiados na mesa e conferidos contra o volume de 250 × 250 × 250 mm.
+- Mostra medidas, peso e filamento, com dicas de impressão; `/peca ajustar`, `/peca ver` (prévia feita pelo
+  Blender, se instalado), `/peca abrir` (abre no Anycubic Slicer Next).
+
 **Outros**
 - Lembretes e tarefas num arquivo local, sem serviço do Windows.
 - Leitura de e-mail por IMAP, **só leitura**, com senha de app.
@@ -657,6 +672,7 @@ idioma do app: o LaLa pergunta no primeiro uso.
 | Lembretes | `/lembrete`, `/tarefa`, `/lembretes`, `/feito`, `/apagar` |
 | Projetos e código | `/projetos`, `/projeto`, `/codar`, `/aplicar`, `/descartar`, `/desfazer`, `/indexar`, `/buscar`, `/explicar`, `/consultar`, `/indice` |
 | E-mail | `/emails`, `/email <n>`, `/emails resumo` |
+| Peças 3D | `/peca <descrição>`, `/peca ajustar`, `/peca ver`, `/peca abrir`, `/peca pasta`, `/peca motor` |
 | PC e navegador | `/pc`, `/fazer`, `/liberar`, `/liberados`, `/bloquear`, `/nav …` (só com "Controlar o PC" ligado) |
 
 Os nomes em inglês também funcionam (`/help`, `/save`, `/reminder`…).

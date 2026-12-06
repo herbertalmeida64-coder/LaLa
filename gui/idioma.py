@@ -152,7 +152,7 @@ COMANDOS_EN = {
     "/discard": "/descartar", "/undo": "/desfazer", "/index": "/indexar", "/search": "/buscar",
     "/explain": "/explicar", "/ask": "/consultar", "/indexinfo": "/indice",
     "/browse": "/nav", "/do": "/fazer", "/allow": "/liberar", "/allowed": "/liberados", "/block": "/bloquear",
-    "/language": "/idioma", "/talk": "/conversa",
+    "/language": "/idioma", "/talk": "/conversa", "/part": "/peca",
 }
 # Primeira palavra depois do comando (só quando é exatamente uma destas).
 SUBCOMANDOS_EN = {
@@ -164,6 +164,8 @@ SUBCOMANDOS_EN = {
     "/projeto": {"add": "adicionar"},
     "/projetos": {"find": "procurar", "search": "procurar"},
     "/emails": {"summary": "resumo"},
+    "/peca": {"adjust": "ajustar", "view": "ver", "open": "abrir", "folder": "pasta", "file": "arquivo",
+              "engine": "motor", "help": "ajuda"},
     "/nav": {"open": "abrir", "read": "ler", "links": "links", "click": "clicar", "type": "digitar",
              "do": "fazer", "close": "fechar"},
 }

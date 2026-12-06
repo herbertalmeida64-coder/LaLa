@@ -1,0 +1,22 @@
+LaLa
+Copyright 2026 the LaLa authors / os autores do LaLa
+
+This product includes OpenJarvis v1.0.4 (https://github.com/open-jarvis/OpenJarvis), licensed under the Apache
+License, Version 2.0. The OpenJarvis code is in the OpenJarvis\ folder, unmodified from tag v1.0.4
+(commit 0eb7811). A copy of its license is in OpenJarvis\LICENSE.
+
+The code added by LaLa (the gui\ and ponte\ folders and the scripts in this folder) is licensed under the
+Apache License, Version 2.0. Third-party components installed by Instalar.ps1 are listed in THIRD-PARTY.txt.
+
+LaLa is not affiliated with or endorsed by the OpenJarvis project.
+
+---
+
+Este produto inclui o OpenJarvis v1.0.4 (https://github.com/open-jarvis/OpenJarvis), licenciado sob a Apache
+License, Version 2.0. O código do OpenJarvis está na pasta OpenJarvis\, sem alterações em relação à tag v1.0.4
+(commit 0eb7811). A cópia da licença dele está em OpenJarvis\LICENSE.
+
+O código acrescentado pelo LaLa (pastas gui\ e ponte\ e os scripts desta pasta) é licenciado sob a Apache
+License, Version 2.0. Os componentes de terceiros instalados pelo Instalar.ps1 estão listados no THIRD-PARTY.txt.
+
+LaLa não é afiliado ao projeto OpenJarvis nem endossado por ele.

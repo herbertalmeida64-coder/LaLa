@@ -20,6 +20,9 @@ robocopy (Join-Path $raiz 'gui') (Join-Path $saida 'gui') /E /XD __pycache__ /XF
 robocopy (Join-Path $raiz 'ponte') (Join-Path $saida 'ponte') /E /XD __pycache__ /XF *.pyc /NFL /NDL /NJH /NJS /NP | Out-Null
 Copy-Item (Join-Path $raiz 'Abrir LaLa.cmd'), (Join-Path $raiz 'LaLa remoto.cmd'), (Join-Path $raiz 'jarvis-local.ps1') $saida
 Copy-Item (Join-Path $PSScriptRoot 'Instalar.cmd'), (Join-Path $PSScriptRoot 'LEIA-ME.md') $saida
+# Licença (Apache 2.0 do OpenJarvis) e requisitos com hash usados pelo Instalar.ps1
+Copy-Item (Join-Path $PSScriptRoot 'NOTICE.txt'), (Join-Path $PSScriptRoot 'THIRD-PARTY.txt'), `
+    (Join-Path $PSScriptRoot 'requisitos-ambiente.txt'), (Join-Path $PSScriptRoot 'requisitos-voz.txt') $saida
 
 # Os .ps1 vão com BOM: o PowerShell 5 do Windows lê acentos errado sem ele.
 $bom = New-Object System.Text.UTF8Encoding($true)
