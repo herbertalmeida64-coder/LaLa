@@ -47,6 +47,7 @@ import sys  # noqa: E402
 if str(AQUI) not in sys.path:  # os módulos (idioma, voz, oficina...) ficam ao lado deste arquivo
     sys.path.insert(0, str(AQUI))
 import idioma  # noqa: E402
+import motor_openjarvis  # noqa: E402  (o único sítio com os internos do OpenJarvis)
 from idioma import N_, trad  # noqa: E402,F401
 
 MAX_TOKENS = 4096  # o raciocínio do qwen3 gasta parte do limite
@@ -776,17 +777,14 @@ class Motor:
 
     async def iniciar(self) -> None:
         try:
-            from openjarvis import Jarvis
-
-            self.jarvis = Jarvis(engine_key="ollama")
-            self.jarvis._ensure_engine()
+            self.jarvis = motor_openjarvis.abrir("ollama")
             cfg = self.jarvis.config
             modelos = self.jarvis.list_models()
             omissao = cfg.intelligence.default_model or (modelos[0] if modelos else "")
             if omissao not in modelos and modelos:
                 omissao = modelos[0]
             self.modelos, self.omissao = modelos, omissao
-            if cfg.analytics.enabled:
+            if motor_openjarvis.analytics_ligado(self.jarvis):
                 self.saida.put(("aviso", trad("ATENÇÃO: [analytics] enabled = true no config.toml.")))
             self.saida.put(("pronto", modelos, omissao, self.jarvis.version))
         except Exception as exc:  # noqa: BLE001
@@ -805,11 +803,7 @@ class Motor:
         return cfg
 
     def _mensagens(self, sistema: str, historico: list[tuple[str, str]]):
-        from openjarvis.core.types import Message, Role
-
-        papeis = {"user": Role.USER, "assistant": Role.ASSISTANT}
-        return [Message(role=Role.SYSTEM, content=sistema)] + [
-            Message(role=papeis[p], content=t) for p, t in historico]
+        return motor_openjarvis.mensagens(sistema, historico)
 
     async def _gerar(self, mensagens, cfg: dict, *, emitir: bool = False, limite: int = 0) -> str:
         """Corre um papel. Com emitir=True, envia os pedaços para a interface."""
@@ -819,10 +813,11 @@ class Motor:
         if cfg.get("gpu") is False:
             opcoes["num_gpu"] = 0
         texto = ""
-        async for pedaco in self.jarvis._engine.stream(
+        async for pedaco in motor_openjarvis.stream(
+            self.jarvis,
             mensagens,
             model=cfg["modelo"],
-            temperature=float(cfg.get("temperatura", self.jarvis.config.intelligence.temperature)),
+            temperature=float(cfg.get("temperatura", motor_openjarvis.temperatura_omissao(self.jarvis))),
             max_tokens=int(limite or cfg.get("max_tokens") or MAX_TOKENS),
             **opcoes,
         ):
