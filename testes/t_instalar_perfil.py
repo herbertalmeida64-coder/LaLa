@@ -4,7 +4,7 @@ Uso: python t_instalar_perfil.py <raiz do LaLa>
 Copia o Instalar.ps1 para pastas temporárias com o mínimo que ele procura (OpenJarvis\\pyproject.toml e
 gui\\jarvis_gui.pyw vazios) e corre só o -SoVerificar: não cria ambiente, não baixa modelos nem a voz.
 """
-import re, shutil, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 raiz = Path(sys.argv[1]).resolve()
@@ -29,9 +29,13 @@ def pasta_falsa(perfil_txt=None):
     return base
 
 
-def correr(base, *args):
+def correr(base, *args, perfil_setup=None):
+    """perfil_setup: o valor de DARTRAD_LALA_PERFIL, que o DartRAD Setup passa ao Instalar.cmd (None = ausente)."""
+    env = {k: v for k, v in os.environ.items() if k != "DARTRAD_LALA_PERFIL"}
+    if perfil_setup is not None:
+        env["DARTRAD_LALA_PERFIL"] = perfil_setup
     r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                        str(base / "Instalar.ps1"), "-SoVerificar", "-Idioma", "pt", *args],
+                        str(base / "Instalar.ps1"), "-SoVerificar", "-Idioma", "pt", *args], env=env,
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
                        stdin=subprocess.DEVNULL)  # uma pergunta inesperada falha logo, em vez de esperar
     return r.returncode, r.stdout + r.stderr
@@ -75,7 +79,22 @@ confere("perfil.txt vazio: não quebra, fica completo", codigo == 0 and "Perfil:
 codigo, saida = correr(pasta_falsa(), "-Perfil", "DartRAD", "-Modelo", "2b")
 confere("-Modelo 2b aceito na verificação", codigo == 0, saida[-300:])
 
-# --- 3. o resto do instalador (sem correr) ----------------------------------
+# --- 3. a escolha do DartRAD Setup (DARTRAD_LALA_PERFIL) ----------------------
+codigo, saida = correr(pasta_falsa(), perfil_setup="DartRAD")
+confere("setup: DARTRAD_LALA_PERFIL=DartRAD dá o perfil DartRAD", codigo == 0 and "LaLa para o DartRAD Studio" in saida,
+        saida[-300:])
+codigo, saida = correr(pasta_falsa("dartrad"), perfil_setup="Completo")
+confere("setup: DARTRAD_LALA_PERFIL=Completo ganha ao perfil.txt", "Perfil: LaLa completo." in saida, saida[-300:])
+for invalido in ("dartrad", "Tudo", "DartRAD;x", " "):
+    codigo, saida = correr(pasta_falsa(), perfil_setup=invalido)
+    confere(f"setup: valor inválido {invalido!r} ignorado, com aviso, e fica completo",
+            codigo == 0 and "Ignorei DARTRAD_LALA_PERFIL" in saida and "Perfil: LaLa completo." in saida, saida[-300:])
+codigo, saida = correr(pasta_falsa())
+confere("setup: sem a variável, nenhum aviso dela", "DARTRAD_LALA_PERFIL" not in saida, saida[-300:])
+codigo, saida = correr(pasta_falsa(), "-Perfil", "Completo", perfil_setup="DartRAD")
+confere("setup: -Perfil explícito ganha à variável", "Perfil: LaLa completo." in saida, saida[-300:])
+
+# --- 4. o resto do instalador (sem correr) ----------------------------------
 confere("voz: o perfil DartRAD salta a voz", "Perfil DartRAD: sem voz" in texto)
 confere("modelos: o completo pede só o 9b e o embedding, e pergunta pelos opcionais",
         "$modelos = @($conversa[$escolha], $embedding)" in texto and "Baixar também os opcionais?" in texto

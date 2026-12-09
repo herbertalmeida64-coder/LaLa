@@ -20,6 +20,14 @@ $fonte = Join-Path $raiz 'OpenJarvis'
 $venvPy = Join-Path $fonte '.venv\Scripts\python.exe'
 $dados = Join-Path $env:USERPROFILE '.openjarvis'
 $arquivoPerfil = Join-Path $raiz 'perfil.txt'
+# Ordem: -Perfil explícito; senão DARTRAD_LALA_PERFIL (a escolha do DartRAD Setup, só se for exatamente DartRAD ou
+# Completo); senão o perfil.txt da última instalação; senão Completo.
+$perfilSetup = $env:DARTRAD_LALA_PERFIL
+$perfilSetupIgnorado = $null
+if (-not $Perfil -and $null -ne $perfilSetup) {
+    if ($perfilSetup -ceq 'DartRAD' -or $perfilSetup -ceq 'Completo') { $Perfil = $perfilSetup }
+    else { $perfilSetupIgnorado = $perfilSetup }
+}
 if (-not $Perfil) {
     $Perfil = 'Completo'
     if ((Test-Path $arquivoPerfil) -and ("$(Get-Content $arquivoPerfil -Raw)".Trim() -eq 'dartrad')) { $Perfil = 'DartRAD' }
@@ -123,6 +131,10 @@ $gpu = Get-Command nvidia-smi -ErrorAction SilentlyContinue
 if ($gpu) { Certo 'Placa NVIDIA encontrada (as respostas ficam bem mais rápidas com ela).' 'NVIDIA graphics card found (answers are much faster with it).' }
 else { Aviso 'Não achei placa NVIDIA: funciona, mas as respostas serão lentas. Prefira o modelo leve.' 'No NVIDIA graphics card found: it works, but answers will be slow. Prefer the light model.' }
 
+if ($null -ne $perfilSetupIgnorado) {
+    Aviso "Ignorei DARTRAD_LALA_PERFIL=`"$perfilSetupIgnorado`": só vale DartRAD ou Completo." `
+          "Ignored DARTRAD_LALA_PERFIL=`"$perfilSetupIgnorado`": only DartRAD or Completo are valid."
+}
 if ($dartrad) { Certo 'Perfil: LaLa para o DartRAD Studio (sem voz e sem as funções que não são do IDE).' `
                       'Profile: LaLa for DartRAD Studio (no voice and none of the features the IDE does not use).' }
 else { Certo 'Perfil: LaLa completo.' 'Profile: full LaLa.' }
