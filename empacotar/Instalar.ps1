@@ -5,7 +5,13 @@
 # - Uso:  clique duas vezes em Instalar.cmd      (ou)      .\Instalar.ps1 -SoVerificar
 # - Idioma das mensagens: -Idioma pt ou -Idioma en. Sem ele, segue o idioma do Windows (pt* = português, o resto = inglês).
 #   Só vale para este instalador: o idioma do LaLa é escolhido pela pessoa no primeiro uso.
-param([switch]$SoVerificar, [ValidateSet('pt', 'en')][string]$Idioma)
+# - Perfil: -Perfil Completo (o LaLa inteiro) ou -Perfil DartRAD (o que o DartRAD Studio usa: conversa, código e
+#   biblioteca; sem voz, e-mail, controle do PC, navegador, pesquisa na web, peças 3D, planilhas e lembretes).
+#   Sem -Perfil, fica o da última instalação nesta pasta (perfil.txt), ou Completo.
+# - Modelo de conversa do perfil DartRAD: -Modelo 9b ou -Modelo 2b. Sem ele, pergunta, já com a sugestão
+#   tirada da memória de vídeo.
+param([switch]$SoVerificar, [ValidateSet('pt', 'en')][string]$Idioma,
+      [ValidateSet('Completo', 'DartRAD')][string]$Perfil, [ValidateSet('9b', '2b')][string]$Modelo)
 
 $ErrorActionPreference = 'Stop'
 if (-not $Idioma) { $Idioma = if ((Get-UICulture).Name -like 'pt*') { 'pt' } else { 'en' } }
@@ -13,11 +19,21 @@ $raiz = $PSScriptRoot
 $fonte = Join-Path $raiz 'OpenJarvis'
 $venvPy = Join-Path $fonte '.venv\Scripts\python.exe'
 $dados = Join-Path $env:USERPROFILE '.openjarvis'
-$modelos = @(
-    @{ nome = 'qwen3.5:9b-q4_K_M';     uso = 'conversa, plano, revisão (principal)';      usoEn = 'chat, planning, review (main)' },
+$arquivoPerfil = Join-Path $raiz 'perfil.txt'
+if (-not $Perfil) {
+    $Perfil = 'Completo'
+    if ((Test-Path $arquivoPerfil) -and ("$(Get-Content $arquivoPerfil -Raw)".Trim() -eq 'dartrad')) { $Perfil = 'DartRAD' }
+}
+$dartrad = $Perfil -eq 'DartRAD'
+$conversa = @{
+    '9b' = @{ nome = 'qwen3.5:9b-q4_K_M'; uso = 'conversa, plano, revisão (principal)'; usoEn = 'chat, planning, review (main)' }
+    '2b' = @{ nome = 'qwen3.5:2b-q4_K_M'; uso = 'conversa e código (leve)';             usoEn = 'chat and code (light)' }
+}
+$embedding = @{ nome = 'qwen3-embedding:0.6b'; uso = 'busca por significado nos seus documentos'; usoEn = 'meaning-based search in your documents' }
+# Opcionais do LaLa completo: a configuração por omissão (build) não os usa; servem a quem os põe no build.json.
+$opcionais = @(
     @{ nome = 'qwen3.5:2b-q4_K_M';     uso = 'Maestro (escolhe o caminho; leve)';         usoEn = 'Maestro (picks the path; light)' },
-    @{ nome = 'qwen2.5-coder:7b';      uso = 'Programador';                               usoEn = 'Programmer' },
-    @{ nome = 'qwen3-embedding:0.6b';  uso = 'busca por significado nos seus documentos'; usoEn = 'meaning-based search in your documents' }
+    @{ nome = 'qwen2.5-coder:7b';      uso = 'Programador';                               usoEn = 'Programmer' }
 )
 
 # Msg 'texto em português' 'English text' -> o texto no idioma escolhido. Sem o texto em inglês, vale o mesmo nos dois.
@@ -28,6 +44,30 @@ function Aviso($pt, $en)  { Write-Host "   $(Msg $pt $en)" -ForegroundColor Yell
 function Certo($pt, $en)  { Write-Host "   OK  $(Msg $pt $en)" -ForegroundColor Green }
 function Perguntar($pt, $en) { return ((Read-Host "   $(Msg $pt $en) $(Msg '[s/N]' '[y/N]')") -match '^(s|sim|y|yes)$') }
 function Mostrar($comando, $en) { Write-Host "   > $(Msg $comando $en)" -ForegroundColor DarkGray }
+
+# Memória de vídeo da maior placa, em GB (0 se não der para ler). O registro do Windows tem o valor de 64 bits;
+# o Win32_VideoController fica como reserva (para lá de 4 GB ele mostra 4).
+function MemoriaDeVideoGB {
+    $maior = 0.0
+    try {
+        Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0*' `
+            -ErrorAction SilentlyContinue | ForEach-Object {
+                $q = $_.'HardwareInformation.qwMemorySize'
+                if ($q -and [double]$q -gt $maior) { $maior = [double]$q }
+            }
+    } catch { }
+    if ($maior -le 0) {
+        try {
+            Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object {
+                if ([double]$_.AdapterRAM -gt $maior) { $maior = [double]$_.AdapterRAM }
+            }
+        } catch { }
+    }
+    return [math]::Round($maior / 1GB, 1)
+}
+
+# A sugestão pela placa: 9b com 7 GB de vídeo ou mais; abaixo disso (ou só processador), 2b.
+function SugestaoDeModelo($gb) { if ($gb -ge 7) { return '9b' } return '2b' }
 
 Write-Host ''
 Write-Host (Msg 'LaLa - instalação local' 'LaLa - local installation') -ForegroundColor White
@@ -83,8 +123,38 @@ $gpu = Get-Command nvidia-smi -ErrorAction SilentlyContinue
 if ($gpu) { Certo 'Placa NVIDIA encontrada (as respostas ficam bem mais rápidas com ela).' 'NVIDIA graphics card found (answers are much faster with it).' }
 else { Aviso 'Não achei placa NVIDIA: funciona, mas as respostas serão lentas. Prefira o modelo leve.' 'No NVIDIA graphics card found: it works, but answers will be slow. Prefer the light model.' }
 
+if ($dartrad) { Certo 'Perfil: LaLa para o DartRAD Studio (sem voz e sem as funções que não são do IDE).' `
+                      'Profile: LaLa for DartRAD Studio (no voice and none of the features the IDE does not use).' }
+else { Certo 'Perfil: LaLa completo.' 'Profile: full LaLa.' }
+$vram = MemoriaDeVideoGB
+$sugerido = SugestaoDeModelo $vram
+if ($vram -gt 0) { Certo "Memória de vídeo: $vram GB" "Video memory: $vram GB" }
+else { Aviso 'Não consegui ler a memória de vídeo; conto só com o processador.' 'Could not read the video memory; assuming the processor only.' }
+if ($dartrad) {
+    Linha "   Modelo de conversa sugerido para esta placa: $($conversa[$sugerido].nome)" `
+          "   Chat model suggested for this card: $($conversa[$sugerido].nome)"
+}
+
 if (-not $python -or -not $uv) { Write-Host ''; Aviso 'Instale o que falta acima e rode de novo.' 'Install what is missing above and run again.'; exit 1 }
 if ($SoVerificar) { Write-Host ''; Linha 'Só verificação: nada foi instalado.' 'Check only: nothing was installed.'; exit 0 }
+
+# Modelo de conversa: o LaLa completo usa o 9b; o perfil DartRAD pergunta, com a sugestão da placa.
+$escolha = '9b'
+if ($dartrad) {
+    if ($Modelo) { $escolha = $Modelo }
+    else {
+        Linha '   Modelo de conversa e código do LaLa para o DartRAD:' '   Chat and code model of LaLa for DartRAD:'
+        Linha '     [1] qwen3.5:9b  melhor qualidade; uns 8 GB de memória de vídeo (6,6 GB em disco)' `
+              '     [1] qwen3.5:9b  best quality; about 8 GB of video memory (6.6 GB on disk)'
+        Linha '     [2] qwen3.5:2b  leve; cabe em 4 GB de vídeo ou roda só no processador (1,9 GB em disco)' `
+              '     [2] qwen3.5:2b  light; fits in 4 GB of video memory or runs on the processor only (1.9 GB on disk)'
+        $numero = if ($sugerido -eq '9b') { '1' } else { '2' }
+        $r = Read-Host "   $(Msg "Qual? [1/2] (Enter = $numero, o sugerido)" "Which one? [1/2] (Enter = $numero, the suggested one)")"
+        $escolha = if ($r -eq '1') { '9b' } elseif ($r -eq '2') { '2b' } else { $sugerido }
+    }
+    Certo "Modelo de conversa: $($conversa[$escolha].nome)" "Chat model: $($conversa[$escolha].nome)"
+}
+$modelos = @($conversa[$escolha], $embedding)
 
 # ---------------------------------------------------------------- 2. ambiente Python
 Titulo '2. Ambiente Python do LaLa' '2. LaLa Python environment'
@@ -171,9 +241,16 @@ local_tool_bypass = false
 auto_sync = false
 sandbox_dangerous = true
 '@
+    $texto = $texto.Replace('default_model = "qwen3.5:9b-q4_K_M"', "default_model = `"$($conversa[$escolha].nome)`"")
     [System.IO.File]::WriteAllText($config, $texto, (New-Object System.Text.UTF8Encoding($false)))
     Certo "Criado $config" "Created $config"
 }
+if ((Test-Path $config) -and -not (Select-String -Path $config -SimpleMatch "default_model = `"$($conversa[$escolha].nome)`"" -Quiet)) {
+    Aviso "O $config já existia e usa outro modelo por omissão; para usar $($conversa[$escolha].nome), mude o default_model nele." `
+          "$config already existed and uses another default model; to use $($conversa[$escolha].nome), change its default_model."
+}
+[System.IO.File]::WriteAllText($arquivoPerfil, $Perfil.ToLower(), (New-Object System.Text.UTF8Encoding($false)))
+Certo "Perfil gravado em $arquivoPerfil" "Profile saved to $arquivoPerfil"
 
 # ---------------------------------------------------------------- 4. modelos
 Titulo '4. Modelos de linguagem (Ollama)' '4. Language models (Ollama)'
@@ -190,10 +267,10 @@ else {
     }
     else {
         $faltam = @($modelos | Where-Object { $instalados -notmatch [regex]::Escape($_.nome) })
-        if (-not $faltam) { Certo 'Os quatro modelos já estão instalados.' 'All four models are already installed.' }
+        if (-not $faltam) { Certo 'Os modelos necessários já estão instalados.' 'The required models are already installed.' }
         else {
-            Linha '   Faltam estes modelos (somam cerca de 13 GB; pedem uns 8 GB de memória de vídeo para rodar bem):' `
-                  '   These models are missing (about 13 GB in total; they need about 8 GB of video memory to run well):'
+            Linha "   Faltam estes modelos (conversa e busca nos documentos; o de conversa: $($conversa[$escolha].nome)):" `
+                  "   These models are missing (chat and document search; the chat one: $($conversa[$escolha].nome)):"
             foreach ($m in $faltam) { Write-Host ("     {0,-24} {1}" -f $m.nome, (Msg $m.uso $m.usoEn)) }
             foreach ($m in $faltam) { Mostrar "ollama pull $($m.nome)" }
             if (Perguntar 'Baixar agora? (pode demorar)' 'Download now? (this may take a while)') {
@@ -209,6 +286,23 @@ else {
                       'Without the models LaLa opens but does not answer. Download them later with the commands above.'
             }
         }
+        # Opcionais: só no LaLa completo e só se a pessoa quiser (o build por omissão não os usa).
+        $faltamOpc = @($opcionais | Where-Object { $instalados -notmatch [regex]::Escape($_.nome) })
+        if (-not $dartrad -and $faltamOpc) {
+            Linha '   Modelos opcionais (cerca de 6,6 GB): só servem se você os puser num papel do build.json.' `
+                  '   Optional models (about 6.6 GB): only useful if you assign them to a role in build.json.'
+            foreach ($m in $faltamOpc) { Write-Host ("     {0,-24} {1}" -f $m.nome, (Msg $m.uso $m.usoEn)) }
+            foreach ($m in $faltamOpc) { Mostrar "ollama pull $($m.nome)" }
+            if (Perguntar 'Baixar também os opcionais?' 'Download the optional ones too?') {
+                foreach ($m in $faltamOpc) {
+                    & ollama pull $m.nome
+                    if ($LASTEXITCODE -ne 0) {
+                        Aviso "Não consegui baixar $($m.nome); tente depois: ollama pull $($m.nome)" `
+                              "Could not download $($m.nome); try again later: ollama pull $($m.nome)"
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -217,7 +311,8 @@ Titulo '5. Voz: ouvir as respostas e falar pelo microfone (opcional)' '5. Voice:
 $voz = Join-Path $dados 'voz'
 $libs = Join-Path $voz 'libs'
 $temVoz = (Test-Path (Join-Path $voz 'pt_BR-faber-medium.onnx')) -and (Test-Path (Join-Path $voz 'whisper-small\model.bin')) -and (Test-Path (Join-Path $libs 'piper'))
-if ($temVoz) { Certo 'Voz já instalada; pulando.' 'Voice already installed; skipping.' }
+if ($dartrad) { Certo 'Perfil DartRAD: sem voz (nada a instalar).' 'DartRAD profile: no voice (nothing to install).' }
+elseif ($temVoz) { Certo 'Voz já instalada; pulando.' 'Voice already installed; skipping.' }
 else {
     Linha '   Baixa cerca de 800 MB: bibliotecas (pypi.org) e dois modelos (huggingface.co):' `
           '   Downloads about 800 MB: libraries (pypi.org) and two models (huggingface.co):'
@@ -258,7 +353,8 @@ else {
 # LJ Speech: conjunto de dados de domínio público, treinada do zero (cartão do modelo em rhasspy/piper-voices).
 $vozEn = Join-Path $voz 'en_US-ljspeech-medium.onnx'
 $hashVozEn = '6F52A751E2349ABE7A76735EB09DC1875298C77EA2342FFD2FEF79FF81B87F22'
-if (Test-Path $vozEn) { Certo 'Voz em inglês já instalada; pulando.' 'English voice already installed; skipping.' }
+if ($dartrad) { }
+elseif (Test-Path $vozEn) { Certo 'Voz em inglês já instalada; pulando.' 'English voice already installed; skipping.' }
 elseif (Test-Path (Join-Path $libs 'piper')) {
     Linha '   Voz em inglês, para ler as respostas com o LaLa em inglês: "LJ Speech" do Piper (64 MB, huggingface.co).' `
           '   English voice, to read answers aloud when LaLa is in English: Piper "LJ Speech" (64 MB, huggingface.co).'

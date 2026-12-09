@@ -595,6 +595,15 @@ CATALOGO = [
     (N_("Recursos do LaLa"), "/voz", N_("Voz"), N_("Leitura em voz alta e conversa por voz (F2, F3)."), N_("/voz"), None),
 ]
 _POR_COMANDO = {item[1]: item for item in CATALOGO if item[5]}
+# Cartões de funções que o perfil DartRAD tira (perfil.py): no painel e no /ferramentas só aparecem se a função existir.
+_FUNCAO_DO_CARTAO = {"/lembrete": "lembretes", "/emails": "email", "/nav": "navegador"}
+
+
+def _catalogo() -> list[tuple]:
+    """O CATALOGO sem os cartões das funções que não fazem parte do perfil instalado."""
+    import perfil  # noqa: PLC0415
+
+    return [item for item in CATALOGO if perfil.ativa(_FUNCAO_DO_CARTAO.get(item[1], ""))]
 _SINONIMOS = {"/calcular": "/calc", "/calculadora": "/calc", "/conv": "/converter", "/data": "/dias", "/datas": "/dias",
               "/solar": "/fv", "/string": "/strings", "/b64": "/base64", "/sha": "/hash", "/sha256": "/hash", "/guid": "/uuid",
               # em inglês, além dos que o idioma.COMANDOS_EN já troca antes de chegar aqui (/convert, /days, /pv...)
@@ -625,7 +634,7 @@ def _categoria_original(categoria: str) -> str:
 def categorias() -> list[str]:
     """Categorias na ordem do catálogo, já no idioma atual (as abas do painel Ferramentas)."""
     vistas: list[str] = []
-    for item in CATALOGO:
+    for item in _catalogo():
         if item[0] not in vistas:
             vistas.append(item[0])
     return [trad(c) for c in vistas]
@@ -637,7 +646,7 @@ def da_categoria(categoria: str) -> list[dict]:
     chave = _categoria_original(categoria)
     return [{"comando": _nome_comando(c), "nome": trad(n), "descricao": trad(d), "exemplo": trad(e),
              "nativa": f is not None}
-            for cat, c, n, d, e, f in CATALOGO if cat == chave]
+            for cat, c, n, d, e, f in _catalogo() if cat == chave]
 
 
 def comando(pedido: str, canal: str = "pc") -> str | None:

@@ -172,7 +172,8 @@ class Pedido(BaseHTTPRequestHandler):
         if self.path.split("?")[0] == "/api/estado":
             self._json(200, {
                 "ok": True, "nome": "Jarvis", "versao": Estado.versao, "modelo": Estado.omissao,
-                "modelos": Estado.modelos, "ocupado": Estado.trinco.locked(), "web": True,
+                "modelos": Estado.modelos, "ocupado": Estado.trinco.locked(),
+                "web": nucleo.instalacao.ativa("pesquisa_web"), "perfil": nucleo.instalacao.nome(),
             })
         elif self.path.split("?")[0] == "/api/lembretes":
             # Só leitura: o celular agenda as notificações dele a partir desta lista.
@@ -232,7 +233,8 @@ class Pedido(BaseHTTPRequestHandler):
         modelo = dados.get("modelo")
         if modelo not in Estado.modelos:
             modelo = Estado.omissao
-        web = dados.get("web") is True  # pesquisa na web: só quando a app pede, pedido a pedido
+        # pesquisa na web: só quando a app pede, pedido a pedido, e só se o perfil a tiver
+        web = dados.get("web") is True and nucleo.instalacao.ativa("pesquisa_web")
 
         # Lembretes e tarefas: resolvidos por regras, sem chamar o modelo.
         pronta = nucleo.comando_local(historico[-1][1], "celular")

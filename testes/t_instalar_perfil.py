@@ -1,0 +1,87 @@
+"""O Instalar.ps1 entende -Perfil e -Modelo, sugere o modelo pela placa e não instala nada com -SoVerificar?
+
+Uso: python t_instalar_perfil.py <raiz do LaLa>
+Copia o Instalar.ps1 para pastas temporárias com o mínimo que ele procura (OpenJarvis\\pyproject.toml e
+gui\\jarvis_gui.pyw vazios) e corre só o -SoVerificar: não cria ambiente, não baixa modelos nem a voz.
+"""
+import re, shutil, subprocess, sys, tempfile
+from pathlib import Path
+
+raiz = Path(sys.argv[1]).resolve()
+ps1 = raiz / "empacotar" / "Instalar.ps1"
+ok = []
+
+
+def confere(nome, cond, extra=""):
+    ok.append(bool(cond))
+    print(("OK   " if cond else "FALHA"), nome, ("  [" + str(extra)[:400] + "]") if not cond else "", flush=True)
+
+
+def pasta_falsa(perfil_txt=None):
+    base = Path(tempfile.mkdtemp(prefix="lala_t_inst_"))
+    (base / "OpenJarvis").mkdir()
+    (base / "OpenJarvis" / "pyproject.toml").write_text("", encoding="utf-8")
+    (base / "gui").mkdir()
+    (base / "gui" / "jarvis_gui.pyw").write_text("", encoding="utf-8")
+    shutil.copy(ps1, base / "Instalar.ps1")
+    if perfil_txt is not None:
+        (base / "perfil.txt").write_text(perfil_txt, encoding="utf-8")
+    return base
+
+
+def correr(base, *args):
+    r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                        str(base / "Instalar.ps1"), "-SoVerificar", "-Idioma", "pt", *args],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+                       stdin=subprocess.DEVNULL)  # uma pergunta inesperada falha logo, em vez de esperar
+    return r.returncode, r.stdout + r.stderr
+
+
+# --- 0. sintaxe --------------------------------------------------------------
+r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                    "$e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile("
+                    f"'{ps1}', [ref]$null, [ref]$e); $e.Count"], capture_output=True, text=True, timeout=60)
+confere("Instalar.ps1 sem erros de sintaxe", r.stdout.strip() == "0", r.stdout + r.stderr)
+texto = ps1.read_text(encoding="utf-8-sig")
+confere("o config escrito troca o default_model pelo modelo escolhido",
+        texto.count('default_model = "qwen3.5:9b-q4_K_M"') == 2 and "$texto.Replace(" in texto)
+
+# --- 1. perfil DartRAD -------------------------------------------------------
+base = pasta_falsa()
+codigo, saida = correr(base, "-Perfil", "DartRAD")
+confere("DartRAD: termina a verificação sem erro", codigo == 0, saida[-400:])
+confere("DartRAD: diz o perfil", "LaLa para o DartRAD Studio" in saida, saida[-400:])
+gb = re.search(r"Mem.ria de v.deo: ([\d.,]+) GB", saida)  # o console do PowerShell não escreve em UTF-8
+sugestao = re.search(r"Modelo de conversa sugerido para esta placa: (\S+)", saida)
+confere("DartRAD: lê a memória de vídeo e sugere um modelo", gb and sugestao, saida[-400:])
+if gb and sugestao:
+    esperado = "qwen3.5:9b-q4_K_M" if float(gb.group(1).replace(",", ".")) >= 7 else "qwen3.5:2b-q4_K_M"
+    confere(f"DartRAD: a sugestão segue a placa ({gb.group(1)} GB -> {esperado})", sugestao.group(1) == esperado,
+            sugestao.group(1))
+confere("verificação: não grava o perfil.txt", not (base / "perfil.txt").exists())
+
+# --- 2. perfil completo e o perfil guardado ----------------------------------
+codigo, saida = correr(pasta_falsa())
+confere("sem -Perfil e sem perfil.txt: LaLa completo", codigo == 0 and "Perfil: LaLa completo." in saida, saida[-300:])
+confere("completo: não pergunta o modelo de conversa", "sugerido para esta placa" not in saida)
+codigo, saida = correr(pasta_falsa("dartrad"))
+confere("sem -Perfil, com perfil.txt = dartrad: fica DartRAD", "LaLa para o DartRAD Studio" in saida, saida[-300:])
+codigo, saida = correr(pasta_falsa("dartrad"), "-Perfil", "Completo")
+confere("-Perfil Completo ganha ao perfil.txt", "Perfil: LaLa completo." in saida, saida[-300:])
+codigo, saida = correr(pasta_falsa(), "-Perfil", "Outro")
+confere("perfil inválido: recusado", codigo != 0)
+codigo, saida = correr(pasta_falsa(""))
+confere("perfil.txt vazio: não quebra, fica completo", codigo == 0 and "Perfil: LaLa completo." in saida, saida[-300:])
+codigo, saida = correr(pasta_falsa(), "-Perfil", "DartRAD", "-Modelo", "2b")
+confere("-Modelo 2b aceito na verificação", codigo == 0, saida[-300:])
+
+# --- 3. o resto do instalador (sem correr) ----------------------------------
+confere("voz: o perfil DartRAD salta a voz", "Perfil DartRAD: sem voz" in texto)
+confere("modelos: o completo pede só o 9b e o embedding, e pergunta pelos opcionais",
+        "$modelos = @($conversa[$escolha], $embedding)" in texto and "Baixar também os opcionais?" in texto
+        and "if (-not $dartrad -and $faltamOpc)" in texto)
+confere("modelo: -Modelo evita a pergunta; Enter fica com o sugerido",
+        "if ($Modelo) { $escolha = $Modelo }" in texto and "else { $sugerido }" in texto)
+
+print(f"{sum(ok)}/{len(ok)} certas")
+sys.exit(0 if all(ok) else 1)

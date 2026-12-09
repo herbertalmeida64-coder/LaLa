@@ -48,6 +48,7 @@ if str(AQUI) not in sys.path:  # os módulos (idioma, voz, oficina...) ficam ao 
     sys.path.insert(0, str(AQUI))
 import idioma  # noqa: E402
 import motor_openjarvis  # noqa: E402  (o único sítio com os internos do OpenJarvis)
+import perfil as instalacao  # noqa: E402  (completo ou dartrad: que funções fazem parte desta instalação)
 from idioma import N_, trad  # noqa: E402,F401
 
 MAX_TOKENS = 4096  # o raciocínio do qwen3 gasta parte do limite
@@ -126,6 +127,8 @@ def _modulo(nome: str):
 
 def _peca3d():
     """O módulo de peças 3D, ou None se ele não veio no pacote (sem ele, o resto do LaLa segue igual)."""
+    if not instalacao.ativa("impressao3d"):
+        return None
     try:
         return _modulo("impressao3d")
     except ImportError:
@@ -134,6 +137,10 @@ def _peca3d():
 
 def _pesquisa_web():
     return _modulo("pesquisa_web")
+
+
+MSG_FORA_DO_PERFIL = N_("Este comando não faz parte do LaLa para o DartRAD Studio. "
+                        "O LaLa completo, instalado à parte, tem esta função.")
 
 
 # --- /ajuda: a lista dos comandos (texto fixo, sem chamar o modelo; em inglês, com os nomes em inglês) ---
@@ -192,7 +199,9 @@ def comando_local(pedido: str, canal: str = "pc") -> str | None:
     controle do PC); None se for conversa para o modelo."""
     pedido = idioma.normalizar_comando(pedido)  # /reminder -> /lembrete, /voice on -> /voz ligar...
     if pedido.strip().lower() in ("/ajuda", "/help", "/comandos", "/?"):
-        return trad(AJUDA)
+        return instalacao.filtrar(trad(AJUDA))
+    if instalacao.comando_desligado(pedido):
+        return trad(MSG_FORA_DO_PERFIL)
     try:
         # Voz: /voz, /voz ligar, /voz desligar, /voz parar, /voz testar.
         pronta = _modulo("voz").comando(pedido, canal)
@@ -223,7 +232,7 @@ def comando_local(pedido: str, canal: str = "pc") -> str | None:
     if pronta is not None:
         return pronta
     try:
-        pronta = _modulo("lembretes").tratar(pedido)
+        pronta = _modulo("lembretes").tratar(pedido) if instalacao.ativa("lembretes") else None
     except Exception as exc:  # noqa: BLE001
         return trad("Não consegui mexer nos lembretes: {tipo}: {erro}", tipo=type(exc).__name__, erro=exc)
     if pronta is not None:
@@ -231,7 +240,7 @@ def comando_local(pedido: str, canal: str = "pc") -> str | None:
     try:
         # Modo assistido: "sim"/"não" de um plano, /liberar, /liberados, /bloquear.
         # (O /fazer em si precisa do modelo e é tratado no Motor.)
-        pronta = _modulo("modo_assistido").comando(pedido, canal)
+        pronta = _modulo("modo_assistido").comando(pedido, canal) if instalacao.ativa("controle_pc") else None
     except Exception as exc:  # noqa: BLE001
         return trad("Não consegui usar o modo assistido: {tipo}: {erro}", tipo=type(exc).__name__, erro=exc)
     if pronta is not None:
@@ -246,7 +255,7 @@ def comando_local(pedido: str, canal: str = "pc") -> str | None:
     try:
         # Navegador do LaLa: /nav abrir, links, clicar, digitar... e o "sim" de um plano.
         # (/nav ler e /nav fazer precisam do modelo e são tratados no Motor.)
-        pronta = _modulo("navegador").comando(pedido, canal)
+        pronta = _modulo("navegador").comando(pedido, canal) if instalacao.ativa("navegador") else None
     except Exception as exc:  # noqa: BLE001
         return trad("O navegador do LaLa falhou: {tipo}: {erro}", tipo=type(exc).__name__, erro=exc)
     if pronta is not None:
@@ -259,6 +268,8 @@ def comando_local(pedido: str, canal: str = "pc") -> str | None:
         return trad("A oficina de código falhou: {tipo}: {erro}", tipo=type(exc).__name__, erro=exc)
     if pronta is not None:
         return pronta
+    if not instalacao.ativa("controle_pc"):
+        return None
     try:
         return _modulo("controle_pc").tratar(pedido)
     except Exception as exc:  # noqa: BLE001
@@ -266,6 +277,8 @@ def comando_local(pedido: str, canal: str = "pc") -> str | None:
 
 
 def controle_pc_ativo() -> bool:
+    if not instalacao.ativa("controle_pc"):
+        return False
     try:
         return _modulo("controle_pc").ativo()
     except Exception:  # noqa: BLE001
@@ -274,6 +287,8 @@ def controle_pc_ativo() -> bool:
 
 def avisos_vencidos(canal: str) -> list[dict]:
     """Lembretes que venceram e ainda não foram avisados neste canal ("pc" ou "celular")."""
+    if not instalacao.ativa("lembretes"):
+        return []
     try:
         return _modulo("lembretes").vencidos(canal)
     except Exception:  # noqa: BLE001
@@ -285,6 +300,8 @@ def lembretes_com_data() -> list[dict]:
     from datetime import datetime
 
     saida = []
+    if not instalacao.ativa("lembretes"):
+        return saida
     try:
         for item in _modulo("lembretes").pendentes():
             if item.get("quando"):
@@ -672,7 +689,7 @@ def montar_instrucao(modelo: str = "", pedido: str = "") -> str:
 
     partes = [trad(INSTRUCAO) + (trad(" Neste momento você roda no modelo {modelo}, pelo Ollama.", modelo=modelo)
                                  if modelo else "")]
-    partes.append(trad(CAPACIDADES))
+    partes.append(instalacao.filtrar(trad(CAPACIDADES)))
     estilo = ler_perfil("SOUL.md")[: LIMITES["SOUL.md"]]
     if estilo:
         partes.append(trad("## Como você deve responder\n") + estilo)
@@ -712,16 +729,17 @@ def montar_instrucao(modelo: str = "", pedido: str = "") -> str:
     if skills:
         partes.append(trad("## Skills ativas (o usuário ligou; siga estas instruções nos pedidos a que se aplicam)\n")
                       + skills)
-    try:
-        agenda = _modulo("lembretes").resumo_para_modelo()
-    except Exception:  # noqa: BLE001
-        agenda = ""
-    partes.append(
-        trad("## Lembretes e tarefas pendentes do usuário\n") + (agenda or trad("(nenhum)")) +
-        trad("\nQuem cria, conclui e apaga lembretes é o sistema, não você. Se o usuário pedir isso e "
-             "a mensagem chegou até você, o sistema não entendeu o pedido: ensine os comandos "
-             "`/lembrete amanhã às 9h ligar para o cliente`, `/tarefa comprar pão`, `/lembretes`, "
-             "`/feito 3` e `/apagar 3`. Nunca diga que criou um lembrete."))
+    if instalacao.ativa("lembretes"):
+        try:
+            agenda = _modulo("lembretes").resumo_para_modelo()
+        except Exception:  # noqa: BLE001
+            agenda = ""
+        partes.append(
+            trad("## Lembretes e tarefas pendentes do usuário\n") + (agenda or trad("(nenhum)")) +
+            trad("\nQuem cria, conclui e apaga lembretes é o sistema, não você. Se o usuário pedir isso e "
+                 "a mensagem chegou até você, o sistema não entendeu o pedido: ensine os comandos "
+                 "`/lembrete amanhã às 9h ligar para o cliente`, `/tarefa comprar pão`, `/lembretes`, "
+                 "`/feito 3` e `/apagar 3`. Nunca diga que criou um lembrete."))
     agora = datetime.now()
     partes.append(trad("Hoje é {data}, {hora} (hora local do usuário).",
                        data=idioma.data_extenso(agora), hora=f"{agora:%H:%M}"))
@@ -1468,6 +1486,7 @@ class Motor:
         import time as _t
 
         build = carregar_build()
+        web = web and instalacao.ativa("pesquisa_web")  # no perfil DartRAD nada sai do PC
         inicio = _t.time()
         tipo, usados = "conversa", []
         fontes = ""
@@ -1497,21 +1516,21 @@ class Motor:
                                          "web": False, "segundos": round(_t.time() - inicio, 1)}))
                 self.saida.put(("fim", None))
                 return
-            nav = _modulo("navegador").pedido_com_modelo(pedido)
+            nav = _modulo("navegador").pedido_com_modelo(pedido) if instalacao.ativa("navegador") else None
             if nav is not None:
                 usados = await self._navegar(nav, build)
                 self.saida.put(("info", {"modo": "rapido", "tipo": tipo, "modelos": usados,
                                          "web": False, "segundos": round(_t.time() - inicio, 1)}))
                 self.saida.put(("fim", None))
                 return
-            fazer = _modulo("modo_assistido").pedido_fazer(pedido)
+            fazer = _modulo("modo_assistido").pedido_fazer(pedido) if instalacao.ativa("controle_pc") else None
             if fazer is not None:
                 usados = await self._assistido(fazer, build)
                 self.saida.put(("info", {"modo": "rapido", "tipo": tipo, "modelos": usados,
                                          "web": False, "segundos": round(_t.time() - inicio, 1)}))
                 self.saida.put(("fim", None))
                 return
-            acao = _modulo("email_leitura").interpretar(pedido)
+            acao = _modulo("email_leitura").interpretar(pedido) if instalacao.ativa("email") else None
             if acao is not None:
                 usados = await self._email(acao, build)
                 self.saida.put(("info", {"modo": "rapido", "tipo": tipo, "modelos": usados,
@@ -1519,7 +1538,7 @@ class Motor:
                 self.saida.put(("fim", None))
                 return
             hist = await self._contextualizar(historico, build)
-            planilha = _modulo("planilhas").pediu_planilha(pedido)
+            planilha = _modulo("planilhas").pediu_planilha(pedido) if instalacao.ativa("planilhas") else False
             if web:
                 pesquisa = await self._pesquisar(hist, build)
                 if not pesquisa["resultados"]:
@@ -2182,7 +2201,8 @@ class Configuracoes:
         self._campo(self._linha(trad("Resumir a conversa a partir de (caracteres)"),
                                 trad("Passando disso, o Resumidor condensa as mensagens antigas. De 3000 a 60000.")),
                     self.v_limite, 8).pack()
-        self._nota(trad("A pesquisa na web começa sempre desligada ao abrir; ligue na caixa de mensagem quando precisar."))
+        if instalacao.ativa("pesquisa_web"):
+            self._nota(trad("A pesquisa na web começa sempre desligada ao abrir; ligue na caixa de mensagem quando precisar."))
 
     def _menu_modelo(self, papel: str, botao: Botao) -> None:
         j, p = self.j, self.j.p
@@ -2350,12 +2370,13 @@ class Configuracoes:
 
     def _aba_sistema(self) -> None:
         j = self.j
-        self._titulo(trad("Permissões"), primeiro=True)
-        self._interruptor(trad("Controlar o PC"), self.rascunho["controle"],
-                          lambda v: self.rascunho.__setitem__("controle", v),
-                          trad("Deixa o LaLa abrir programas e pastas e mexer no volume a seu pedido. "
-                               "Vale também para pedidos que chegam do celular."))
-        self._titulo(trad("Privacidade"))
+        if instalacao.ativa("controle_pc"):
+            self._titulo(trad("Permissões"), primeiro=True)
+            self._interruptor(trad("Controlar o PC"), self.rascunho["controle"],
+                              lambda v: self.rascunho.__setitem__("controle", v),
+                              trad("Deixa o LaLa abrir programas e pastas e mexer no volume a seu pedido. "
+                                   "Vale também para pedidos que chegam do celular."))
+        self._titulo(trad("Privacidade"), primeiro=not instalacao.ativa("controle_pc"))
         try:
             toml = (PASTA_PERFIL / "config.toml").read_text(encoding="utf-8")
             desligada = bool(re.search(r"\[analytics\][^\[]*?enabled\s*=\s*false", toml, re.S))
@@ -2367,8 +2388,10 @@ class Configuracoes:
                       "ok" if desligada else "erro")
         self._informa(trad("Variáveis DO_NOT_TRACK e OPENJARVIS_NO_ANALYTICS"),
                       trad("definidas") if ambiente else trad("não definidas nesta janela"), "ok" if ambiente else "erro")
-        chave = (PASTA_PERFIL / "brave_chave.txt").is_file()
-        self._informa(trad("Chave da pesquisa na web (Brave)"), trad("configurada") if chave else trad("não configurada"))
+        if instalacao.ativa("pesquisa_web"):
+            chave = (PASTA_PERFIL / "brave_chave.txt").is_file()
+            self._informa(trad("Chave da pesquisa na web (Brave)"),
+                          trad("configurada") if chave else trad("não configurada"))
         self._nota(trad("As chaves nunca são mostradas aqui. Modelos, voz, memória e índices ficam neste computador."))
         self._titulo(trad("Este LaLa"))
         self._informa("Ollama", j.versao or trad("sem resposta"))
@@ -2923,15 +2946,18 @@ class Janela:
 
         # opções da conversa, como botões de ligar e desligar
         x = x0 + self.px(12)
+        chips = (
+            ("web", "web", "Web", self.web, lambda: self._mudar_web(not self.web),
+             trad("Pesquisar na web (as buscas saem do PC)")),
+            ("pc", "pc", trad("Controlar o PC"), controle_pc_ativo(),
+             lambda: self._mudar_controle(not controle_pc_ativo()),
+             trad("Deixa o LaLa abrir programas e pastas e mexer no volume")),
+            ("pensa", "raciocinio", trad("Raciocínio"), self.ver_raciocinio,
+             lambda: self._mudar_raciocinio(not self.ver_raciocinio),
+             trad("Mostrar o que o modelo pensou antes de responder")))
+        funcao_do_chip = {"web": "pesquisa_web", "pc": "controle_pc"}
         for chave, nome, rotulo, ligado, acao, dica in (
-                ("web", "web", "Web", self.web, lambda: self._mudar_web(not self.web),
-                 trad("Pesquisar na web (as buscas saem do PC)")),
-                ("pc", "pc", trad("Controlar o PC"), controle_pc_ativo(),
-                 lambda: self._mudar_controle(not controle_pc_ativo()),
-                 trad("Deixa o LaLa abrir programas e pastas e mexer no volume")),
-                ("pensa", "raciocinio", trad("Raciocínio"), self.ver_raciocinio,
-                 lambda: self._mudar_raciocinio(not self.ver_raciocinio),
-                 trad("Mostrar o que o modelo pensou antes de responder"))):
+                ch for ch in chips if instalacao.ativa(funcao_do_chip.get(ch[0], ""))):
             lw = self.f["pequeno"].measure(rotulo) + self.px(40)
             if x + lw > direita:
                 break
@@ -3345,6 +3371,8 @@ class Janela:
 
     # ---- lembretes: aviso na hora (só enquanto esta janela está aberta) ------
     def _verificar_lembretes(self) -> None:
+        if not instalacao.ativa("lembretes"):
+            return
         for item in avisos_vencidos("pc"):
             self._avisar_lembrete(item)
         self.raiz.after(20000, self._verificar_lembretes)
