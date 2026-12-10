@@ -4342,7 +4342,7 @@ class Janela:
         else:
             cor = p["ok"]
             titulo = trad("Gerando…") if self.ocupado else ("Local + web" if self.web else "100% local")
-            partes = ["Ollama 127.0.0.1:11434", f"OpenJarvis {self.versao}"]
+            partes = ["Ollama 127.0.0.1:11434", f"LaLa {self.versao}"]
             if self.web:
                 cor = p["acento"]
                 try:
@@ -4399,7 +4399,7 @@ class Janela:
                     _, self.modelos, omissao, self.versao = msg
                     self.modelo = omissao if (omissao in self.modelos or not self.modelos) else self.modelos[0]
                     self.pronto = True
-                    self.raiz.title(f"LaLa — local (OpenJarvis {self.versao})")
+                    self.raiz.title(f"LaLa {self.versao} — local")
                     self._atualizar_bt_modelo()
                     self._atualizar_estado()
                     self._desenhar_comp()
