@@ -2394,7 +2394,7 @@ class Configuracoes:
                           trad("configurada") if chave else trad("não configurada"))
         self._nota(trad("As chaves nunca são mostradas aqui. Modelos, voz, memória e índices ficam neste computador."))
         self._titulo(trad("Este LaLa"))
-        self._informa("Ollama", j.versao or trad("sem resposta"))
+        self._informa("LaLa", j.versao or trad("sem resposta"))
         self._informa(trad("Modelos instalados"), str(len(j.modelos)))
         onde = self._linha(trad("Pasta de dados"), str(PASTA_PERFIL))
         self._botao(onde, trad("Abrir pasta"), lambda: os.startfile(str(PASTA_PERFIL)), 110).pack()  # noqa: S606
