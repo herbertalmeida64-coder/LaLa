@@ -168,5 +168,13 @@ for pedido, alvo in (("Salvar como…", 1), ("Ｂｕｓｃａｒ", 3), ("Buscar"
     r = nv.validar_plano(json.dumps([{"acao": "clicar", "elemento": pedido}]), itens_inv)
     confere(f"validar_plano acha o nome limpo: {pedido}", isinstance(r, list) and r[0]["n"] == alvo)
 
+# ---- 7. revisão da Segurança ao 660a3b5: telefones sem separadores e nomes de ficheiro ----------
+for s in ("ligue 11987654321", "ligue +5511987654321", "ligue (11)987654321", "ligue 912345678", "ligue (21) 34567890", "ligue 08005550199"):
+    sem, n = higiene.tirar_contatos(s)
+    confere(f"telefone junto sai: {s}", n > 0 and not re.search(r"\d{6}", sem))
+for s in ("Instale o Node.js e corra main.py; leia.md explica.", "Protocolo 2026123456 registrado.",
+          "Pedido 88123456 enviado.", "Reunião 2026-12-11 14:30 na sala 2.", "CEP 01310-100"):
+    confere(f"fica: {s}", higiene.tirar_contatos(s) == (s, 0))
+
 print(f"\n{sum(ok)}/{len(ok)} passaram")
 sys.exit(0 if all(ok) else 1)

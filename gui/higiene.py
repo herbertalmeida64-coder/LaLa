@@ -55,7 +55,9 @@ NOME_MAXIMO = 80
 # --- contactos na resposta -----------------------------------------------------------------------
 _PONTO = r"(?:\.|\[\.\]|\(\.\)|\[dot\]|\(dot\))"
 _TLDS = (r"com|net|org|info|biz|xyz|top|site|online|shop|store|club|link|live|app|dev|io|co|me|ly|tk|ml|ga|cf|gq|"
-         r"click|work|support|help|bank|vip|win|icu|cyou|buzz|zip|mov|test|example|[a-z]{2}")
+         r"click|work|support|help|bank|vip|win|icu|cyou|buzz|zip|mov|test|example|"
+         r"(?!(?:js|py|md|ts|rs|cs|sh|db|gz|kt|rb|pl|hs|cc|hh|el|ex|go|ps|vb|fs|jl|mm|qs|so|lo|wv|7z)\b)[a-z]{2}")
+# Nomes de ficheiro ("Node.js", "main.py", "leia.md") não são domínios: essas extensões ficam de fora sem http.
 _RE_LINK = re.compile(
     r"(?:h[tx]{2}ps?|ftp)(?::|\[:\])//[^\s<>\"']+"                       # http://, hxxp://, hxxps[:]//
     r"|\bwww" + _PONTO + r"[^\s<>\"']+"
@@ -67,6 +69,10 @@ _RE_TELEFONE = re.compile(r"(?<![\w.,/$€-])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,3}\)
                           r"(?![\w/%:-]|[.,]\d|[\s-]\d)")
 _RE_DATA_HIFEN = re.compile(r"^(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}-\d{1,2}-\d{2,4})$")
 _RE_DATA_DENTRO = re.compile(r"\d{4}-\d{1,2}-\d{1,2}")  # "2026-12-11 14" não é telefone
+_RE_CEP = re.compile(r"^\d{5}-\d{3}$")  # CEP brasileiro (01310-100)
+# Telefone sem separadores: +país com 10-14 dígitos, (DDD) com 8-9, móvel BR de 11 (DD9 + 8), PT 9[1236] + 7 e 0800.
+_RE_TELEFONE_JUNTO = re.compile(r"(?<![\w.,/$€+-])(?:\+\d{10,14}|\(\d{2,3}\)\s?\d{8,9}|[1-9]\d9\d{8}|9[1236]\d{7}|0800\d{6,7})"
+                                r"(?![\w/%:-]|[.,]\d)")
 TELEFONE_MINIMO = 8  # dígitos; "545 000" ou "10 20" não são telefones
 
 
@@ -107,7 +113,7 @@ def nome_suspeito(nome: str) -> bool:
 
 def _telefone(m: re.Match) -> str | None:
     trecho = m.group(0)
-    if (_RE_DATA_HIFEN.match(trecho.strip()) or _RE_DATA_DENTRO.search(trecho)
+    if (_RE_DATA_HIFEN.match(trecho.strip()) or _RE_DATA_DENTRO.search(trecho) or _RE_CEP.match(trecho.strip())
             or sum(c.isdigit() for c in trecho) < TELEFONE_MINIMO):
         return None
     return trecho
@@ -130,7 +136,8 @@ def tirar_contatos(texto: str, marca: str = "[…]") -> tuple[str, int]:
         return marca
 
     texto = _RE_TELEFONE.sub(trocar, texto)
-    return texto, total + tirados
+    texto, juntos = _RE_TELEFONE_JUNTO.subn(marca, texto)
+    return texto, total + tirados + juntos
 
 
 _PALAVRA = re.compile(r"[a-z0-9]{4,}")
