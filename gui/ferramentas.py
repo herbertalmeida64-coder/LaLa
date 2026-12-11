@@ -582,7 +582,7 @@ CATALOGO = [
     (N_("Recursos do LaLa"), "/skills", "Skills", N_("Instruções que ensinam um tipo de tarefa."), "/skills", None),
     (N_("Recursos do LaLa"), "/consultar", N_("Perguntar aos documentos"),
      N_("Responde com base nos documentos e no código do projeto ativo."),
-     N_("/consultar qual a tensão máxima do inversor?"), None),
+     N_("/consultar onde o projeto lê a configuração?"), None),
     (N_("Recursos do LaLa"), "/codar", N_("Oficina de código"), N_("Altera o código do projeto numa cópia, com diff e backup."),
      N_("/codar "), None),
     (N_("Recursos do LaLa"), "/lembrete", N_("Lembretes e tarefas"), N_("Cria lembretes com data e hora."),
@@ -595,8 +595,10 @@ CATALOGO = [
     (N_("Recursos do LaLa"), "/voz", N_("Voz"), N_("Leitura em voz alta e conversa por voz (F2, F3)."), N_("/voz"), None),
 ]
 _POR_COMANDO = {item[1]: item for item in CATALOGO if item[5]}
-# Cartões de funções que o perfil DartRAD tira (perfil.py): no painel e no /ferramentas só aparecem se a função existir.
-_FUNCAO_DO_CARTAO = {"/lembrete": "lembretes", "/emails": "email", "/nav": "navegador"}
+# Cartões de funções que o perfil tira (perfil.py): no painel e no /ferramentas só aparecem se a função existir.
+# As de elétrica e solar são opcionais: fora do LaLa público, só com "solar" no extras.txt.
+_FUNCAO_DO_CARTAO = {"/lembrete": "lembretes", "/emails": "email", "/nav": "navegador",
+                     "/fv": "solar", "/strings": "solar", "/queda": "solar", "/ohm": "solar"}
 
 
 def _catalogo() -> list[tuple]:
@@ -665,7 +667,7 @@ def comando(pedido: str, canal: str = "pc") -> str | None:
                            "Na janela, o botão **Ferramentas** (Ctrl+T) abre esta lista."))
         return "\n".join(linhas)
     item = _POR_COMANDO.get(_SINONIMOS.get(cmd, cmd))
-    if item is None:
+    if item is None or item not in _catalogo():
         return None
     funcao, arg = item[5], m.group(2).strip()
     try:

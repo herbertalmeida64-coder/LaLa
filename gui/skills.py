@@ -25,6 +25,8 @@ AQUI = Path(__file__).resolve().parent
 PASTA = Path(os.environ.get("OPENJARVIS_HOME") or (Path.home() / ".openjarvis"))
 PASTA_SKILLS = PASTA / "skills"
 PADRAO = AQUI / "skills_padrao"
+# Skills de fábrica de uma função opcional (perfil.py): só se instalam quando a função foi pedida.
+FUNCAO_DA_SKILL = {"dimensionamento-fotovoltaico": "solar"}
 ESTADO = PASTA_SKILLS / "skills.json"
 LIMITE = 4500        # caracteres de uma skill que entram na instrução
 MAX_ATIVAS = 2       # mais do que isso o modelo local deixa de seguir
@@ -102,6 +104,13 @@ def _no_idioma_atual(nome: str, texto: str) -> str:
     return atual if _igual(texto) in de_fabrica else texto
 
 
+def _de_fabrica_ativa(nome: str) -> bool:
+    """A skill de fábrica faz parte desta instalação? (as de uma função opcional só com a função pedida)"""
+    import perfil  # noqa: PLC0415
+
+    return perfil.ativa(FUNCAO_DA_SKILL.get(nome, ""))
+
+
 def instalar_padrao() -> list[str]:
     """Copia as skills de fábrica que ainda não existem (e que o usuário não removeu), no idioma atual."""
     novas: list[str] = []
@@ -110,7 +119,7 @@ def instalar_padrao() -> list[str]:
     estado = _estado()
     for origem in sorted(PADRAO.iterdir()):
         arquivo = origem / "SKILL.md"
-        if not arquivo.is_file() or origem.name in estado["removidas"]:
+        if not arquivo.is_file() or origem.name in estado["removidas"] or not _de_fabrica_ativa(origem.name):
             continue
         destino = PASTA_SKILLS / origem.name
         if destino.exists():
@@ -226,7 +235,7 @@ def _nova(texto: str, canal: str) -> str:
         return trad("Criar skill só pela janela do PC.")
     nome = re.sub(r"[^a-z0-9]+", "-", texto).strip("-")[:40]
     if not RE_NOME.match(nome):
-        return trad("Use um nome curto, com letras, números e hífen. Exemplo: `/skill nova orcamento-solar`.")
+        return trad("Use um nome curto, com letras, números e hífen. Exemplo: `/skill nova revisao-flutter`.")
     destino = PASTA_SKILLS / nome
     if destino.exists():
         return trad("Já existe a skill `{nome}`. Veja com `/skill ver {nome}`.", nome=nome)
@@ -239,7 +248,7 @@ def _nova(texto: str, canal: str) -> str:
 
 def _restaurar(texto: str, estado: dict) -> str:
     nome = texto.strip().replace(" ", "-")
-    if not RE_NOME.match(nome) or not (PADRAO / nome / "SKILL.md").is_file():
+    if not RE_NOME.match(nome) or not (PADRAO / nome / "SKILL.md").is_file() or not _de_fabrica_ativa(nome):
         return trad("Só dá para restaurar uma skill de fábrica. Veja os nomes em `/skills`.")
     estado["removidas"] = [n for n in estado["removidas"] if n != nome]
     _gravar(estado)

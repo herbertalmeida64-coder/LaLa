@@ -25,8 +25,11 @@ TAXA = 16000
 MAX_SEGUNDOS = 120
 # Ajuda o Whisper com o vocabulário da casa; não é lido como pergunta. Um por idioma: um prompt
 # em português puxaria a transcrição em inglês para palavras em português.
-VOCABULARIO = "LaLa, energia solar fotovoltaica, usina, inversor, módulos, kWp, kWh, obra, projeto."
-VOCABULARIO_EN = "LaLa, solar photovoltaic energy, solar plant, inverter, modules, kWp, kWh, job site, project."
+VOCABULARIO = "LaLa, programação, código, Dart, Flutter, Delphi, Python, função, classe, projeto."
+VOCABULARIO_EN = "LaLa, programming, code, Dart, Flutter, Delphi, Python, function, class, project."
+# Com a função opcional "solar" (perfil.py), o vocabulário de energia solar vem junto.
+VOCABULARIO_SOLAR = " Energia solar fotovoltaica, usina, inversor, módulos, kWp, kWh, obra."
+VOCABULARIO_SOLAR_EN = " Solar photovoltaic energy, solar plant, inverter, modules, kWp, kWh, job site."
 # Frases que encerram a conversa contínua, nos dois idiomas (o Whisper escreve no idioma atual).
 RE_ENCERRAR = re.compile(r"\W*(?:(?:encerrar|parar|terminar|desligar|fechar)(?: a)? conversa"
                          r"|(?:end|stop|finish|close|quit)(?: the)? conversation)\W*", re.I)
@@ -136,15 +139,21 @@ def cancelar() -> None:
     _estado = "parado"
 
 
+def vocabulario() -> str:
+    """O prompt do Whisper no idioma atual, com o vocabulário solar só se essa função foi pedida."""
+    import perfil  # noqa: PLC0415
+
+    solar = perfil.ativa("solar")
+    if ingles():
+        return VOCABULARIO_EN + (VOCABULARIO_SOLAR_EN if solar else "")
+    return VOCABULARIO + (VOCABULARIO_SOLAR if solar else "")
+
+
 def transcrever(audio) -> str:
     """Texto falado num vetor float32 a 16 kHz, no idioma atual do LaLa."""
     modelo = _carregar()
-    if ingles():
-        opcoes = dict(language="en", beam_size=5, initial_prompt=VOCABULARIO_EN,
-                      condition_on_previous_text=False)
-    else:
-        opcoes = dict(language="pt", beam_size=5, initial_prompt=VOCABULARIO,
-                      condition_on_previous_text=False)
+    opcoes = dict(language="en" if ingles() else "pt", beam_size=5, initial_prompt=vocabulario(),
+                  condition_on_previous_text=False)
     try:
         trechos, _ = modelo.transcribe(audio, vad_filter=True, **opcoes)
         texto = " ".join(t.text.strip() for t in trechos)

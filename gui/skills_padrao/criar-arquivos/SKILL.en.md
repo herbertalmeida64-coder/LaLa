@@ -52,7 +52,7 @@ $link.Save()
 Write-Host "Installed to $target"
 ```
 
-   - Put the real names in the first two variables: YOUR_APP_NAME and YOUR_EXE_NAME must never be left in the answer. In Flutter the executable is the pubspec `name` plus `.exe` (for example `solar_counter.exe`).
+   - Put the real names in the first two variables: YOUR_APP_NAME and YOUR_EXE_NAME must never be left in the answer. In Flutter the executable is the pubspec `name` plus `.exe` (for example `click_counter.exe`).
    - No administrator rights, no service, no autostart and no `Remove-Item -Recurse`, unless the user asks. If something needs to be downloaded, show the command and ask first.
 2. .exe installer: an Inno Setup script (`setup.iss`). You write the `.iss`; the `.exe` only exists after the user compiles it in Inno Setup.
    - Minimum sections: `[Setup]` (AppId with a new GUID between `{{` and `}`, AppName, AppVersion, DefaultDirName={autopf}\Name, OutputBaseFilename, PrivilegesRequired=lowest), `[Files]` (Source, DestDir: "{app}", Flags: recursesubdirs), `[Icons]`, optional `[Run]`.

@@ -699,7 +699,7 @@ AJUDA = N_(
     "Rode de novo quando os arquivos mudarem.\n"
     "- `/buscar onde ficam as rotas do app` — mostra os trechos mais parecidos, com arquivo e linhas.\n"
     "- `/explicar como o áudio do devocional é tocado?` — eu leio os trechos achados e respondo, citando os arquivos.\n"
-    "- `/consultar qual inversor foi usado na obra X?` — o mesmo, para pastas de documentos.\n"
+    "- `/consultar qual o prazo de entrega no contrato do projeto X?` — o mesmo, para pastas de documentos.\n"
     "- `/indice` — situação do índice do projeto ativo.\n\n"
     "O índice fica só no seu PC. O `/codar` também passa a usá-lo para achar os arquivos certos."
 )

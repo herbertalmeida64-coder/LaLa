@@ -4,6 +4,10 @@ O perfil vem do arquivo perfil.txt na pasta do LaLa (escrito pelo Instalar.ps1 -
 LALA_PERFIL. No perfil "dartrad" as funções que não são do IDE ficam desligadas e fora da interface:
 nem os comandos, nem os botões, nem as linhas da ajuda e da instrução do modelo aparecem.
 O código é o mesmo nos dois perfis.
+
+Há também funções opcionais, que não fazem parte do LaLa público e ficam desligadas em qualquer perfil, a não ser
+que a instalação as peça: o arquivo extras.txt na pasta do LaLa (uma por linha) ou a variável LALA_EXTRAS
+(separadas por vírgula). Hoje só "solar" (as ferramentas de elétrica e solar e a skill de dimensionamento).
 """
 from __future__ import annotations
 
@@ -13,12 +17,15 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 ARQUIVO = RAIZ / "perfil.txt"
+ARQUIVO_EXTRAS = RAIZ / "extras.txt"
 PERFIS = ("completo", "dartrad")
 
 # As funções que o perfil DartRAD tira. "blender" vem junto com a impressão 3D (blender_peca.py só é
 # chamado pelo impressao3d.py).
 FUNCOES_FORA_DARTRAD = ("email", "controle_pc", "navegador", "pesquisa_web", "impressao3d", "blender",
                         "planilhas", "lembretes")
+# Funções fora do LaLa público: só existem quando pedidas no extras.txt ou no LALA_EXTRAS.
+FUNCOES_OPCIONAIS = ("solar",)
 
 # Marcas de cada função nos textos (ajuda, instrução do modelo), em português e em inglês.
 _MARCAS = {
@@ -30,6 +37,8 @@ _MARCAS = {
     "blender": r"\bblender\b",
     "planilhas": r"\bplanilhas?\b|\bspreadsheets?\b",
     "lembretes": r"/lembretes?\b|/tarefa\b|/reminders?\b|/task\b|lembretes e tarefas|reminders and tasks",
+    "solar": r"/fv\b|/pv\b|/strings?\b|/queda\b|/vdrop\b|/ohm\b|fotovolt|photovolt|el[eé]trica e solar|"
+             r"electrical and solar",
 }
 # Comandos de cada função, já normalizados para português (idioma.normalizar_comando).
 _COMANDOS = {
@@ -41,12 +50,14 @@ _COMANDOS = {
     "blender": (),
     "planilhas": (),
     "lembretes": ("/lembrete", "/lembretes", "/tarefa", "/tarefas", "/feito", "/apagar"),
+    "solar": ("/fv", "/solar", "/strings", "/string", "/queda", "/ohm"),
 }
 # Linhas que falam da própria ajuda ficam sempre (citam comandos de exemplo de várias funções).
 _SEMPRE = re.compile(r"/ajuda\b|/help\b", re.I)
 
 
 _lido: tuple[object, str] | None = None  # (marca do perfil.txt, valor): a janela pergunta muitas vezes por redesenho
+_extras_lidos: tuple[object, frozenset[str]] | None = None  # o mesmo para o extras.txt
 
 
 def nome() -> str:
@@ -72,13 +83,38 @@ def dartrad() -> bool:
     return nome() == "dartrad"
 
 
+def _so_opcionais(palavras: list[str]) -> frozenset[str]:
+    return frozenset(p.strip().lower() for p in palavras) & frozenset(FUNCOES_OPCIONAIS)
+
+
+def extras() -> frozenset[str]:
+    """As funções opcionais pedidas: LALA_EXTRAS (se existir), senão o extras.txt; nomes desconhecidos não contam."""
+    global _extras_lidos
+    variavel = os.environ.get("LALA_EXTRAS")
+    if variavel is not None:
+        return _so_opcionais(variavel.split(","))
+    try:
+        marca = ARQUIVO_EXTRAS.stat().st_mtime_ns
+    except OSError:
+        return frozenset()
+    if _extras_lidos is None or _extras_lidos[0] != marca:
+        try:
+            linhas = ARQUIVO_EXTRAS.read_text(encoding="utf-8-sig").splitlines()
+        except OSError:
+            return frozenset()
+        _extras_lidos = (marca, _so_opcionais(linhas))
+    return _extras_lidos[1]
+
+
 def ativa(funcao: str) -> bool:
     """A função faz parte deste perfil?"""
+    if funcao in FUNCOES_OPCIONAIS:
+        return funcao in extras()
     return not (dartrad() and funcao in FUNCOES_FORA_DARTRAD)
 
 
 def desligadas() -> tuple[str, ...]:
-    return tuple(f for f in FUNCOES_FORA_DARTRAD if not ativa(f))
+    return tuple(f for f in FUNCOES_FORA_DARTRAD + FUNCOES_OPCIONAIS if not ativa(f))
 
 
 def _fala_de_desligada(linha: str, fora: tuple[str, ...]) -> bool:

@@ -9,7 +9,7 @@ descricao: escrever e-mails e mensagens de trabalho curtos, claros e prontos par
 Você precisa saber: para quem é, o que o usuário quer que a pessoa faça ou saiba, e o prazo, se houver. Se faltar o pedido principal, pergunte em uma linha. O resto você resolve sem perguntar.
 
 ## Estrutura
-1. Assunto: específico, com o tema e a ação. "Proposta do sistema de 8 kWp: aprovação até sexta" em vez de "Proposta".
+1. Assunto: específico, com o tema e a ação. "Proposta da versão 2.0 do app: aprovação até sexta" em vez de "Proposta".
 2. Saudação simples: "Olá, Marina," ou "Prezado Sr. Carlos," conforme o tom.
 3. Primeira frase: o pedido ou a notícia principal. Nada de "espero que esteja bem" nem "venho por meio deste".
 4. Contexto: só o que a pessoa precisa para decidir, em duas a quatro frases. Datas e valores com número.

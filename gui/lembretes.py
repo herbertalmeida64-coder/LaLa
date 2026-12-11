@@ -498,7 +498,7 @@ def listar(agora: datetime | None = None) -> str:
     itens = pendentes()
     if not itens:
         return trad("Você não tem lembretes nem tarefas pendentes.\n\nPara criar: "
-                    "`/lembrete amanhã às 9h ligar para o cliente` ou `/tarefa comprar cabo solar`.")
+                    "`/lembrete amanhã às 9h ligar para o cliente` ou `/tarefa revisar o pull request`.")
     linhas = [trad("**Lembretes e tarefas pendentes**"), ""]
     for i in itens:
         q = _quando(i)
@@ -547,7 +547,7 @@ def tratar(pedido: str, agora: datetime | None = None) -> str | None:
     texto = texto[:MAX_TEXTO].strip()
     if not texto:
         return trad("Faltou dizer o quê. Exemplos: `/lembrete amanhã às 9h ligar para o cliente` "
-                    "ou `/tarefa comprar cabo solar`.")
+                    "ou `/tarefa revisar o pull request`.")
     itens = ler()
     novo = {"id": max([i["id"] for i in itens], default=0) + 1, "texto": texto,
             "quando": quando.isoformat(timespec="minutes") if quando else None,

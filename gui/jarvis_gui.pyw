@@ -80,7 +80,8 @@ CAPACIDADES = N_(
     "- A própria conversa: `/ajuda` (lista os comandos), `/compactar`, `/refazer`, `/exportar`.\n"
     "- Arquivos novos: você escreve o conteúdo em blocos de código, com o nome do arquivo na linha acima de cada "
     "bloco; o usuário grava com `/salvar` e compacta com `/zip`. Skills: `/skills`.\n"
-    "- Contas exatas: `/calc`, `/converter`, `/dias`, `/fv`, `/strings`, `/queda`, `/ohm` (lista em `/ferramentas`). "
+    "- Elétrica e solar: `/fv`, `/strings`, `/queda`, `/ohm`.\n"
+    "- Contas exatas: `/calc`, `/converter`, `/dias` (lista em `/ferramentas`). "
     "Você erra contas longas: quando o resultado importa, mostre a conta e indique o comando para conferir.\n"
     "- Peças para impressão 3D (Anycubic Kobra S1): `/peca <descrição com as medidas>` gera os arquivos .3mf e .stl; "
     "o usuário imprime pelo Anycubic Slicer Next.\n"
@@ -142,6 +143,7 @@ def _pesquisa_web():
 
 MSG_FORA_DO_PERFIL = N_("Este comando não faz parte do LaLa para o DartRAD Studio. "
                         "O LaLa completo, instalado à parte, tem esta função.")
+MSG_FORA_DA_INSTALACAO = N_("Este comando não faz parte desta instalação do LaLa.")
 
 
 # --- /ajuda: a lista dos comandos (texto fixo, sem chamar o modelo; em inglês, com os nomes em inglês) ---
@@ -168,13 +170,13 @@ AJUDA = N_(
     "`/zip <pasta>` cria um .zip; `/saida` mostra a pasta. Detalhes em `/arquivos`.\n\n"
     "**Ferramentas** (resultado exato, sem o modelo)\n"
     "- `/ferramentas` (ou o botão **Ferramentas**, Ctrl+T) — a biblioteca completa. Exemplos: `/calc 15% de 380`, "
-    "`/converter 12 kWh em MJ`, `/dias hoje + 45`, `/fv consumo=650 hsp=5,2 modulo=550`, `/strings`, `/queda`, `/ohm`, "
-    "`/hash`, `/pasta`, `/json`.\n\n"
+    "`/converter 12 kWh em MJ`, `/dias hoje + 45`, `/hash`, `/pasta`, `/json`.\n"
+    "- Elétrica e solar: `/fv consumo=650 hsp=5,2 modulo=550`, `/strings`, `/queda`, `/ohm`.\n\n"
     "**Peças para impressão 3D** (Anycubic Kobra S1)\n"
     "- `/peca <o que você precisa, com as medidas>` — projeta a peça e grava `.3mf` e `.stl`. `/peca ajustar <mudança>`, "
     "`/peca abrir`, `/peca ver`; detalhes em `/peca ajuda`.\n\n"
     "**Lembretes e tarefas**\n"
-    "- `/lembrete amanhã às 9h ligar para o cliente`, `/tarefa comprar cabo solar`\n"
+    "- `/lembrete amanhã às 9h ligar para o cliente`, `/tarefa revisar o pull request`\n"
     "- `/lembretes`, `/feito 3`, `/apagar 3`\n\n"
     "**Código de projetos**\n"
     "- `/projetos`, `/projeto <nome>` — lista e escolhe o projeto ativo.\n"
@@ -201,8 +203,10 @@ def comando_local(pedido: str, canal: str = "pc") -> str | None:
     pedido = idioma.normalizar_comando(pedido)  # /reminder -> /lembrete, /voice on -> /voz ligar...
     if pedido.strip().lower() in ("/ajuda", "/help", "/comandos", "/?"):
         return instalacao.filtrar(trad(AJUDA))
-    if instalacao.comando_desligado(pedido):
-        return trad(MSG_FORA_DO_PERFIL)
+    desligada = instalacao.comando_desligado(pedido)
+    if desligada:
+        opcional = desligada in instalacao.FUNCOES_OPCIONAIS
+        return trad(MSG_FORA_DA_INSTALACAO if opcional else MSG_FORA_DO_PERFIL)
     try:
         # Voz: /voz, /voz ligar, /voz desligar, /voz parar, /voz testar.
         pronta = _modulo("voz").comando(pedido, canal)
@@ -4235,7 +4239,7 @@ class Janela:
             atual = self.conv["categoria"] or trad("nenhuma")
             if not cats:
                 return trad("Categoria desta conversa: **{atual}**. Ainda não há categorias; crie com "
-                            "`/categoria Fotovoltaica`.", atual=atual)
+                            "`/categoria Delphi`.", atual=atual)
             linhas = [f"- {c['nome']}" + (trad(" (projeto {projeto})", projeto=c["projeto"]) if c["projeto"] else "")
                       for c in cats]
             return (trad("Categoria desta conversa: **{atual}**.\n\n", atual=atual) + "\n".join(linhas)
@@ -4250,7 +4254,7 @@ class Janela:
                                            if _sem_acentos(pr.get("nome", "")) == _sem_acentos(nome)), "")
         cat = h.criar_categoria(nome, projeto)
         if not cat:
-            return trad("Diga o nome da categoria, por exemplo `/categoria Fotovoltaica`.")
+            return trad("Diga o nome da categoria, por exemplo `/categoria Delphi`.")
         self.conv["categoria"] = cat["nome"]
         aviso = self._projeto_da_categoria(cat["nome"])
         return (trad("Conversa na categoria **{nome}**", nome=cat["nome"]) + ("" if existia else trad(" (criada agora)"))

@@ -345,11 +345,11 @@ def texto_da_pagina(limite: int = 6500) -> tuple[dict, str]:
 # ---- comandos -----------------------------------------------------------------------
 AJUDA = N_(
     "**Navegador do LaLa** (uma janela do Edge só dele, sem os seus logins)\n\n"
-    "- `/nav abrir wikipedia.org` ou `/nav abrir preço do cabo solar 6mm` (texto livre vira busca)\n"
+    "- `/nav abrir wikipedia.org` ou `/nav abrir documentação do Dart async` (texto livre vira busca)\n"
     "- `/nav ler` — resumo da página aberta. `/nav ler qual é o preço?` — pergunta sobre a página\n"
     "- `/nav links` — lista numerada de links, botões e campos\n"
     "- `/nav clicar 3` ou `/nav clicar Entrar` · `/nav digitar 5 = texto` · `/nav enter` · `/nav voltar`\n"
-    "- `/nav fazer pesquise por inversor híbrido e abra o primeiro resultado` — eu monto os passos e "
+    "- `/nav fazer pesquise por flutter riverpod e abra o primeiro resultado` — eu monto os passos e "
     "só executo depois do seu **sim**\n"
     "- `/nav fechar`\n\n"
     "Não entro em bancos, pagamentos, governo, e-mail nem telas de login de contas; não preencho "

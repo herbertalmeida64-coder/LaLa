@@ -9,7 +9,7 @@
  "Nenhuma skill instalada. Crie uma com `/skill nova <nome>`.": "No skills installed. Create one with `/skill new <name>`.",
  "**Skills instaladas**": "**Installed skills**",
  "Criar skill só pela janela do PC.": "Creating a skill only works in the PC window.",
- "Use um nome curto, com letras, números e hífen. Exemplo: `/skill nova orcamento-solar`.": "Use a short name with letters, numbers and hyphens. Example: `/skill new solar-quote`.",
+ "Use um nome curto, com letras, números e hífen. Exemplo: `/skill nova revisao-flutter`.": "Use a short name with letters, numbers and hyphens. Example: `/skill new flutter-review`.",
  "Já existe a skill `{nome}`. Veja com `/skill ver {nome}`.": "Skill `{nome}` already exists. See it with `/skill view {nome}`.",
  "Só dá para restaurar uma skill de fábrica. Veja os nomes em `/skills`.": "Only factory skills can be restored. See the names in `/skills`.",
  "As skills ficam em:\n\n`{pasta}`\n\nCada pasta tem um `SKILL.md`; só esse arquivo é lido.": "Skills are stored in:\n\n`{pasta}`\n\nEach folder has a `SKILL.md`; only that file is read.",

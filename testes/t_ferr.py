@@ -7,6 +7,7 @@ casa = Path(tempfile.mkdtemp(prefix="jarvis_t_"))
 proj = Path(tempfile.mkdtemp(prefix="jarvis_proj_"))
 (casa / "projetos.json").write_text(json.dumps({"projetos": [], "raizes": [str(proj)], "ativo": ""}), encoding="utf-8")
 os.environ["OPENJARVIS_HOME"] = str(casa)
+os.environ["LALA_EXTRAS"] = "solar"  # as contas de elétrica e solar são opcionais; a parte "LaLa público" desliga
 
 fonte = (Path(__file__).parent / "capturar_gui.py").read_text(encoding="utf-8")
 exec(compile(fonte.split("\nj = gui.Janela()")[0], "capturar_gui_base", "exec"))   # carregar(), capturar(), gui
@@ -82,6 +83,33 @@ confere("sinonimos", "= **4**" in c("/calcular 2+2"))
 confere("conversa e outros comandos nao sao capturados", F.comando("quanto é 2+2?") is None and F.comando("/lembrete x") is None and F.comando("/zip") is None)
 confere("comandos antigos seguem funcionando", "Skills instaladas" in c("/skills") and c("/projetos") is not None)
 confere("ajuda e capacidades citam ferramentas", "/ferramentas" in gui.AJUDA and "/calc" in gui.CAPACIDADES)
+
+# LaLa público: sem "solar" no extras.txt (nem no LALA_EXTRAS), as contas de elétrica e solar não existem
+os.environ["LALA_EXTRAS"] = ""
+import perfil, ouvir  # noqa: E401,E402
+confere("publico: solar desligada", not perfil.ativa("solar") and "solar" in perfil.desligadas())
+confere("publico: sem a aba Elétrica e solar", "Elétrica e solar" not in F.categorias(), F.categorias())
+for pedido in ("/fv consumo=650 hsp=5,2 modulo=550", "/solar", "/strings", "/string", "/queda", "/ohm v=220 i=10",
+               "/pv", "/vdrop"):
+    r = c(pedido)
+    confere(f"publico: {pedido.split()[0]} recusado", r == gui.trad(gui.MSG_FORA_DA_INSTALACAO), r)
+confere("publico: a biblioteca nao responde a /fv", F.comando("/fv consumo=650 hsp=5,2 modulo=550") is None)
+lista = c("/ferramentas")
+confere("publico: /ferramentas sem as contas solares", "/fv" not in lista and "Elétrica e solar" not in lista
+        and "/calc" in lista and "/hash" in lista, lista)
+ajuda = c("/ajuda")
+confere("publico: ajuda sem /fv e com as outras ferramentas", "/fv" not in ajuda and "/calc 15% de 380" in ajuda
+        and "`/json`" in ajuda, ajuda)
+capac = perfil.filtrar(gui.trad(gui.CAPACIDADES))
+confere("publico: instrucao do modelo sem /fv e com /calc", "/fv" not in capac and "/ohm" not in capac
+        and "`/calc`" in capac, capac)
+confere("publico: vocabulario da voz sem solar", "solar" not in ouvir.vocabulario().lower(), ouvir.vocabulario())
+os.environ["LALA_EXTRAS"] = "solar"
+confere("com solar: aba, ajuda e vocabulario voltam", "Elétrica e solar" in F.categorias() and "/fv" in c("/ajuda")
+        and "fotovoltaica" in ouvir.vocabulario())
+os.environ["LALA_EXTRAS"] = "solar, desconhecida"
+confere("extras: nome desconhecido ignorado", perfil.extras() == frozenset({"solar"}))
+os.environ["LALA_EXTRAS"] = "solar"
 
 # janela
 j = gui.Janela()

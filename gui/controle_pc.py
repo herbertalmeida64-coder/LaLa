@@ -384,7 +384,7 @@ AJUDA = N_(
     "**O que eu sei fazer no PC**\n\n"
     "- Abrir programas: `abra a calculadora`, `abre o Excel`\n"
     "- Abrir pastas: `abra a pasta Downloads`, `abra as planilhas do LaLa`\n"
-    "- Abrir sites: `abra o YouTube`, `abra o site exemplo.com`, `pesquise cabo solar no Google`\n"
+    "- Abrir sites: `abra o YouTube`, `abra o site exemplo.com`, `pesquise Flutter riverpod no Google`\n"
     "- Som: `aumenta o volume`, `volume em 30`, `silencia`\n"
     "- Mídia: `pausa a música`, `próxima música`\n"
     "- Estado: `como está o PC?`, `quanta bateria tem?`\n"

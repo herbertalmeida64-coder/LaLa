@@ -12,6 +12,7 @@ from pathlib import Path
 gui_dir = Path(sys.argv[1])
 perfil = Path(tempfile.mkdtemp(prefix="jarvis_t_"))
 os.environ["OPENJARVIS_HOME"] = str(perfil)
+os.environ["LALA_EXTRAS"] = ""  # LaLa público: a skill de dimensionamento fotovoltaico só vem com "solar"
 sys.path.insert(0, str(gui_dir))
 raiz_proj = Path(tempfile.mkdtemp(prefix="jarvis_proj_"))
 (perfil / "projetos.json").write_text(json.dumps({"projetos": [], "raizes": [str(raiz_proj)], "ativo": ""}), encoding="utf-8")
@@ -33,7 +34,13 @@ import arquivos
 
 # ---- skills
 r = skills.comando("/skills")
-confere("lista as 5 de fabrica", all(n in r for n in ("criar-arquivos", "dimensionamento-fotovoltaico", "revisao-delphi", "email-profissional", "resumo-tecnico")), r)
+confere("lista as 4 de fabrica do LaLa publico", all(n in r for n in ("criar-arquivos", "revisao-delphi", "email-profissional", "resumo-tecnico")), r)
+confere("publico: sem a skill de dimensionamento fotovoltaico", "dimensionamento-fotovoltaico" not in r and not (perfil / "skills" / "dimensionamento-fotovoltaico").exists(), r)
+confere("publico: restaurar a skill solar recusado", "Só dá para restaurar" in skills.comando("/skill restaurar dimensionamento-fotovoltaico"))
+os.environ["LALA_EXTRAS"] = "solar"
+confere("com solar: a skill de dimensionamento instala", skills.instalar_padrao() == ["dimensionamento-fotovoltaico"])
+r = skills.comando("/skills")
+confere("com solar: lista as 5 de fabrica", all(n in r for n in ("criar-arquivos", "dimensionamento-fotovoltaico", "revisao-delphi", "email-profissional", "resumo-tecnico")), r)
 confere("nenhuma ativa no inicio", skills.contexto() == "" and "(ativa)" not in r)
 confere("todas cabem no limite", all(len(s["corpo"]) <= skills.LIMITE for s in skills.listar()), str([(s["nome"], len(s["corpo"])) for s in skills.listar()]))
 confere("todas tem descricao", all(s["descricao"] for s in skills.listar()))

@@ -100,7 +100,7 @@
  "Instruções que ensinam um tipo de tarefa.": "Instructions that teach a type of task.",
  "Perguntar aos documentos": "Ask the documents",
  "Responde com base nos documentos e no código do projeto ativo.": "Answers based on the documents and code of the active project.",
- "/consultar qual a tensão máxima do inversor?": "/ask what is the inverter's maximum voltage?",
+ "/consultar onde o projeto lê a configuração?": "/ask where does the project read its configuration?",
  "Oficina de código": "Code workshop",
  "Altera o código do projeto numa cópia, com diff e backup.": "Changes the project's code in a copy, with a diff and a backup.",
  "/codar ": "/code ",

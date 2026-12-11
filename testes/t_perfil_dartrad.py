@@ -142,6 +142,7 @@ confere("nenhum módulo das funções desligadas foi carregado", not carregados,
 
 # --- 6. no perfil completo nada muda ---------------------------------------
 os.environ["LALA_PERFIL"] = "completo"
+os.environ["LALA_EXTRAS"] = "solar"  # com a função opcional pedida, nada sai da ajuda nem da instrução
 ajuda = gui.comando_local("/ajuda")
 confere("perfil completo: /ajuda igual à original", ajuda == idioma.trad(gui.AJUDA))
 confere("perfil completo: instrução com as capacidades todas", idioma.trad(gui.CAPACIDADES) in gui.montar_instrucao("m", ""))

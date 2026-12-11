@@ -90,8 +90,8 @@ Experimental features are marked.
 
 **Skills**
 - Text instructions that teach a kind of task. A skill is a folder with a `SKILL.md`; none of them runs anything.
-- Five ship with LaLa, each in English and Portuguese: creating files and installers, PV sizing, Delphi review,
-  professional e-mail and technical summary. `/skill new <name>` creates your own.
+- Four ship with LaLa, each in English and Portuguese: creating files and installers, Delphi review, professional
+  e-mail and technical summary. `/skill new <name>` creates your own.
 
 **Creating files**
 - `/save` writes the code blocks from the last answer to files (Dart, scripts, configuration); `/save zip` also
@@ -101,7 +101,8 @@ Experimental features are marked.
 
 **Exact-result tools** (calculated by the program, not the model)
 - Calculator, unit converter and date math.
-- PV pre-sizing, modules per string, voltage drop and Ohm's law.
+- Optional, off by default: PV pre-sizing, modules per string, voltage drop and Ohm's law. To turn them on, write
+  `solar` in an `extras.txt` file in the LaLa folder; the PV sizing skill comes with them.
 - JSON, Base64, UUID, file hash and folder summary.
 
 **Voice**
@@ -129,15 +130,15 @@ Experimental features are marked.
 
 ## Screenshots
 
-The chats in the images are demo text, written by a capture script with a temporary profile.
+The images were taken by a capture script with a temporary profile. The questions are written in the script; the answers come from the model, unedited.
 
 | Chat | History, light theme |
 |---|---|
 | <img src="docs/imagens/en/conversa_escuro.png" alt="Chat, dark theme"> | <img src="docs/imagens/en/historico_claro.png" alt="History panel, light theme"> |
 
-| Electrical and solar tools | Models per role |
+| Tools library | Models per role |
 |---|---|
-| <img src="docs/imagens/en/ferramentas.png" alt="Tools, Electrical and solar tab"> | <img src="docs/imagens/en/configuracoes_modelos.png" alt="Settings, Models tab"> |
+| <img src="docs/imagens/en/ferramentas.png" alt="Tools, Files tab"> | <img src="docs/imagens/en/configuracoes_modelos.png" alt="Settings, Models tab"> |
 
 | Settings: language, theme, mode | First use: choose your language |
 |---|---|
@@ -353,7 +354,7 @@ LaLa/
 │   ├── rag.py, oficina.py, skills.py, ferramentas.py, historico.py, importar_memoria.py
 │   ├── voz.py, ouvir.py, lembretes.py, email_leitura.py, planilhas.py, arquivos.py
 │   ├── pesquisa_web.py, controle_pc.py, navegador.py, modo_assistido.py
-│   ├── skills_padrao/      The five built-in skills (SKILL.md and SKILL.en.md)
+│   ├── skills_padrao/      The built-in skills (SKILL.md and SKILL.en.md)
 │   └── icones.py, gerar_icone.py, icone_*.png, jarvis.ico
 ├── ponte/jarvis_ponte.py   Local HTTP bridge (127.0.0.1:8765) for an Android app in testing
 ├── empacotar/              montar.ps1, Instalar.ps1, Instalar.cmd, LEIA-ME.md
@@ -392,7 +393,7 @@ In the last run (December 6, 2026) all of them passed in full. `t_skills` with a
 - Never tested: real mouse clicks and right-click menus, 115% zoom, other people's voices, the installers the
   model writes, and the Inno Setup script.
 - The LaLa browser got its plan wrong in some tests; assisted mode was only tested on the Calculator.
-- The solar tools do pre-sizing. They do not replace an electrical design or the engineer of record.
+- The optional solar tools do pre-sizing. They do not replace an electrical design or the engineer of record.
 - The phone bridge exists, but the Android app is not published.
 
 ## Uninstall
@@ -484,8 +485,8 @@ O que é experimental está marcado.
 
 **Skills**
 - Instruções em texto que ensinam um tipo de tarefa. Uma skill é uma pasta com um `SKILL.md`; nenhuma executa nada.
-- Vêm cinco prontas, em português e em inglês: criar arquivos e instaladores, dimensionamento fotovoltaico,
-  revisão de Delphi, e-mail profissional e resumo técnico. `/skill nova <nome>` cria uma sua.
+- Vêm quatro prontas, em português e em inglês: criar arquivos e instaladores, revisão de Delphi, e-mail
+  profissional e resumo técnico. `/skill nova <nome>` cria uma sua.
 
 **Criar arquivos**
 - `/salvar` grava os blocos de código da última resposta (Dart, scripts, configuração); `/salvar zip` já compacta.
@@ -494,7 +495,8 @@ O que é experimental está marcado.
 
 **Ferramentas de resultado exato** (calculadas pelo programa, sem o modelo)
 - Calculadora, conversor de unidades e contas com datas.
-- Pré-dimensionamento fotovoltaico, módulos por string, queda de tensão e lei de Ohm.
+- Opcionais, desligadas por omissão: pré-dimensionamento fotovoltaico, módulos por string, queda de tensão e lei de
+  Ohm. Para ligar, escreva `solar` num arquivo `extras.txt` na pasta do LaLa; a skill de dimensionamento vem junto.
 - JSON, Base64, UUID, hash de arquivo e resumo de pasta.
 
 **Voz**
@@ -521,15 +523,15 @@ O que é experimental está marcado.
 
 ## Capturas de tela
 
-As conversas nas imagens são texto de demonstração, gravado por um script de captura com um perfil temporário.
+As imagens foram tiradas por um script de captura com um perfil temporário. As perguntas estão escritas no script; as respostas saem do modelo, sem edição.
 
 | Conversa | Histórico, tema claro |
 |---|---|
 | <img src="docs/imagens/pt/conversa_escuro.png" alt="Conversa no tema escuro"> | <img src="docs/imagens/pt/historico_claro.png" alt="Painel de histórico no tema claro"> |
 
-| Ferramentas de elétrica e solar | Modelos por papel |
+| Biblioteca de ferramentas | Modelos por papel |
 |---|---|
-| <img src="docs/imagens/pt/ferramentas.png" alt="Ferramentas, aba Elétrica e solar"> | <img src="docs/imagens/pt/configuracoes_modelos.png" alt="Configurações, aba Modelos"> |
+| <img src="docs/imagens/pt/ferramentas.png" alt="Ferramentas, aba Arquivos"> | <img src="docs/imagens/pt/configuracoes_modelos.png" alt="Configurações, aba Modelos"> |
 
 | Configurações: idioma, tema, modo | Primeiro uso: escolha do idioma |
 |---|---|
@@ -741,7 +743,7 @@ LaLa/
 │   ├── rag.py, oficina.py, skills.py, ferramentas.py, historico.py, importar_memoria.py
 │   ├── voz.py, ouvir.py, lembretes.py, email_leitura.py, planilhas.py, arquivos.py
 │   ├── pesquisa_web.py, controle_pc.py, navegador.py, modo_assistido.py
-│   ├── skills_padrao/      As cinco skills prontas (SKILL.md e SKILL.en.md)
+│   ├── skills_padrao/      As skills prontas (SKILL.md e SKILL.en.md)
 │   └── icones.py, gerar_icone.py, icone_*.png, jarvis.ico
 ├── ponte/jarvis_ponte.py   Ponte HTTP local (127.0.0.1:8765) para um app Android em teste
 ├── empacotar/              montar.ps1, Instalar.ps1, Instalar.cmd, LEIA-ME.md
@@ -780,7 +782,7 @@ Na última rodada (06/12/2026) todos passaram por inteiro. O `t_skills` com mode
 - Nunca testados: cliques reais do mouse e menus de botão direito, zoom de 115%, reconhecimento da voz de outras
   pessoas, o instalador que o modelo escreve e o script do Inno Setup.
 - O navegador do LaLa errou o plano em parte dos testes; o modo assistido só foi testado na Calculadora.
-- As ferramentas de energia solar fazem pré-dimensionamento. Não substituem o projeto elétrico nem o responsável técnico.
+- As ferramentas opcionais de energia solar fazem pré-dimensionamento. Não substituem o projeto elétrico nem o responsável técnico.
 - A ponte para o celular existe, mas o app Android não está publicado.
 
 ## Desinstalar
