@@ -1,0 +1,19 @@
+{
+ "Olá! Esta é a voz do LaLa, gerada aqui mesmo no seu computador.": "Olá! Esta é a voz do LaLa, gerada aqui mesmo no seu computador.",
+ "trecho de código": "excerto de código",
+ "O restante está na tela.": "O restante está no ecrã.",
+ "**Voz do LaLa** (voz Faber, gerada aqui no PC; nada vai para a internet)\n\n- Clique em **Ouvir** embaixo de uma resposta para escutá-la; clique de novo para parar.\n- `/voz ligar` — passo a ler todas as respostas em voz alta. `/voz desligar` — volto a ler só quando você clicar.\n- `/voz parar` — interrompe a leitura. `/voz testar` — diz uma frase de teste.\n- Para **falar** comigo: clique no microfone ao lado do campo (ou F2), fale e clique de novo. Com a voz ligada, o que você disser é enviado direto; desligada, fica no campo para você conferir.\n- **Conversa contínua**: `/conversa` ou F3. Você só fala; eu percebo a pausa, respondo em voz alta e volto a ouvir. Para encerrar: F3 de novo, ou diga “encerrar conversa”.": "**Voz do LaLa** (voz Faber, gerada aqui no PC; nada vai para a internet)\n\n- Clique em **Ouvir** por baixo de uma resposta para a escutar; clique de novo para parar.\n- `/voz ligar` — passo a ler todas as respostas em voz alta. `/voz desligar` — volto a ler só quando clicar.\n- `/voz parar` — interrompe a leitura. `/voz testar` — diz uma frase de teste.\n- Para **falar** comigo: clique no microfone ao lado do campo (ou F2), fale e clique de novo. Com a voz ligada, o que disser é enviado diretamente; desligada, fica no campo para o conferir.\n- **Conversa contínua**: `/conversa` ou F3. Basta falar; eu apercebo-me da pausa, respondo em voz alta e volto a ouvir. Para terminar: F3 de novo, ou diga “encerrar conversa”.",
+ "A voz em inglês não está instalada, então a leitura em voz alta fica indisponível em inglês até ela ser instalada. Para instalar, coloque uma voz Piper em inglês (um arquivo `en_US-*.onnx` ou `en_GB-*.onnx`, junto com o `.onnx.json` dele) em `{pasta}`. Os comandos `/voz` continuam funcionando.": "A voz em inglês não está instalada, por isso a leitura em voz alta fica indisponível em inglês até ser instalada. Para a instalar, coloque uma voz Piper em inglês (um ficheiro `en_US-*.onnx` ou `en_GB-*.onnx`, juntamente com o respetivo `.onnx.json`) em `{pasta}`. Os comandos `/voz` continuam a funcionar.",
+ "A voz sai pelas caixas de som do PC; esse comando só funciona na janela do LaLa no PC.": "A voz sai pelas colunas do PC; este comando só funciona na janela do LaLa no PC.",
+ "O arquivo da voz não está em `{pasta}`; sem ele não consigo falar.": "O ficheiro da voz não está em `{pasta}`; sem ele não consigo falar.",
+ "Leitura automática **ligada**, mas ainda sem efeito em inglês.": "Leitura automática **ligada**, mas ainda sem efeito em inglês.",
+ "Voz ligada. Vou ler as respostas em voz alta.": "Voz ligada. Vou ler as respostas em voz alta.",
+ "Voz **ligada**: vou ler cada resposta em voz alta. Para parar no meio, `/voz parar` ou clique em **Ouvir**.": "Voz **ligada**: vou ler cada resposta em voz alta. Para parar a meio, `/voz parar` ou clique em **Ouvir**.",
+ "Voz **desligada**: só leio quando você clicar em **Ouvir**.": "Voz **desligada**: só leio quando clicar em **Ouvir**.",
+ "Parei de falar.": "Parei de falar.",
+ "Dizendo a frase de teste. Se não ouvir nada, confira o volume e a saída de som do Windows.": "A dizer a frase de teste. Se não ouvir nada, verifique o volume e a saída de som do Windows.",
+ "ligada (leio todas as respostas)": "ligada (leio todas as respostas)",
+ "desligada (leio só ao clicar em **Ouvir**)": "desligada (leio só ao clicar em **Ouvir**)",
+ "Última falha: `{erro}`": "Última falha: `{erro}`",
+ "Leitura automática: {estado}.": "Leitura automática: {estado}."
+}

@@ -1,0 +1,10 @@
+{
+ "Não consegui abrir o microfone. Confira se há um microfone ligado e se o Windows permite que aplicativos o usem (Configurações › Privacidade › Microfone). ({erro})": "Não consegui abrir o microfone. Verifique se há um microfone ligado e se o Windows permite que as aplicações o usem (Definições › Privacidade › Microfone). ({erro})",
+ "A transcrição falhou: {tipo}: {erro}": "A transcrição falhou: {tipo}: {erro}",
+ "O modelo de transcrição não está em `{pasta}`.": "O modelo de transcrição não está em `{pasta}`.",
+ "Já estou ouvindo ou transcrevendo.": "Já estou a ouvir ou a transcrever.",
+ "A gravação ficou curta demais. Clique no microfone, fale e clique de novo.": "A gravação ficou curta demais. Clique no microfone, fale e clique de novo.",
+ "Não captei som nenhum. Confira qual microfone é o padrão do Windows e o volume dele.": "Não captei nenhum som. Verifique qual é o microfone predefinido do Windows e o respetivo volume.",
+ "Não entendi nenhuma fala na gravação.": "Não percebi nenhuma fala na gravação.",
+ "Termine a gravação em andamento antes de começar a conversa.": "Termine a gravação em curso antes de iniciar a conversa."
+}

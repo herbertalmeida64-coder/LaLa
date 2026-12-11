@@ -50,8 +50,8 @@ CABECALHOS = {
     "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.6",
 }
 # Idioma pedido às páginas e aos buscadores, conforme o idioma atual do LaLa.
-IDIOMA_PAGINAS = {"pt": "pt-BR,pt;q=0.9,en;q=0.6", "en": "en-US,en;q=0.9"}
-REGIAO_DDG = {"pt": "br-pt", "en": "us-en"}           # parâmetro "kl" do DuckDuckGo
+IDIOMA_PAGINAS = {"pt": "pt-BR,pt;q=0.9,en;q=0.6", "pt-PT": "pt-PT,pt;q=0.9,en;q=0.6", "en": "en-US,en;q=0.9"}
+REGIAO_DDG = {"pt": "br-pt", "pt-PT": "pt-pt", "en": "us-en"}           # parâmetro "kl" do DuckDuckGo
 # Brave Search: search_lang (idioma dos resultados) e country (país de onde vêm). Só em inglês;
 # "en" e "US" são os valores-padrão documentados da API, então não há risco de recusa.
 BRAVE_IDIOMA_EN = {"search_lang": "en", "country": "US"}

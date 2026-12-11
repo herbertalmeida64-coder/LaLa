@@ -2,7 +2,7 @@
  "Hoje é {data}, {hora} (hora local do usuário).": "Today is {data}, {hora} (the user's local time).",
  "Idioma (Language)": "Language (Idioma)",
  "Idioma da janela, dos comandos e das respostas do LaLa.": "Language of LaLa's window, commands and answers.",
- "Use `/idioma pt` (português) ou `/idioma en` (inglês). Agora: {nome}.": "Use `/language en` (English) or `/language pt` (Portuguese). Current: {nome}.",
+ "Use `/idioma pt` (português do Brasil), `/idioma pt-PT` (português de Portugal) ou `/idioma en` (inglês). Agora: {nome}.": "Use `/language en` (English), `/language pt` (Brazilian Portuguese) or `/language pt-PT` (European Portuguese). Current: {nome}.",
  "Não consegui salvar o idioma: {erro}": "Couldn't save the language: {erro}",
  "Idioma alterado para {nome}.": "Language changed to {nome}.",
  "Você é o LaLa, um assistente pessoal que roda localmente no computador do usuário. Responda de forma clara e direta. Você não tem acesso à internet nem aos arquivos do computador: se não souber algo, diga que não sabe em vez de inventar.": "You are LaLa, a personal assistant that runs locally on the user's computer. Answer clearly and directly. You have no access to the internet or to the computer's files: if you don't know something, say you don't know instead of making it up.",

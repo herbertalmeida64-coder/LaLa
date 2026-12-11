@@ -628,7 +628,7 @@ def _categoria_original(categoria: str) -> str:
     """Chave em português de uma categoria dada em português ou em inglês (o painel guarda o nome que mostrou)."""
     ingles = idioma.catalogo()
     for item in CATALOGO:
-        if categoria in (item[0], ingles.get(item[0], item[0])):
+        if categoria in (item[0], ingles.get(item[0], item[0]), trad(item[0])):
             return item[0]
     return categoria
 

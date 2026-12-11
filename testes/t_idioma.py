@@ -72,6 +72,22 @@ confere("nenhuma tradução ficou em português", not iguais, "; ".join(repr(k[:
 confere("trad() só com texto fixo ou variável marcada", not dinamicos, ", ".join(dinamicos[:10]))
 orfas = [k for k in cat if k not in usados]
 
+# pt-PT: o mesmo conjunto de textos, campos e crases iguais, sem as palavras do Brasil mais visíveis
+cat_pt = idioma.catalogo("pt-PT")
+confere("pt-PT: catálogo lido sem erro", cat_pt and not idioma.ERROS, "; ".join(idioma.ERROS))
+faltam_pt = sorted(t for t in usados if t not in cat_pt)
+confere(f"pt-PT: todo texto marcado tem tradução ({len(usados)} textos)", not faltam_pt,
+        "; ".join(f"{usados[t][0]} {t[:60]!r}" for t in faltam_pt[:15]))
+ruins_pt = [k for k, v in cat_pt.items() if campos(k) is not None and campos(v) is not None and campos(k) != campos(v)]
+confere("pt-PT: campos {nome} iguais", not ruins_pt, "; ".join(repr(k[:50]) for k in ruins_pt[:10]))
+CRASES = re.compile(r"`[^`\n]*`")
+mudou_crase = [k for k, v in cat_pt.items() if sorted(CRASES.findall(k)) != sorted(CRASES.findall(v))]
+confere("pt-PT: comandos e código entre crases intactos", not mudou_crase, "; ".join(repr(k[:50]) for k in mudou_crase[:10]))
+BRASIL = re.compile(r"\b(arquivos?|usuários?|celular|planilhas?|senhas?|aplicativos?)\b", re.I)
+brasil = [v for v in cat_pt.values() if BRASIL.search(re.sub(r"\{\w+\}", "", CRASES.sub("", v)))]  # campos não contam
+confere("pt-PT: sem arquivo, usuário, celular, planilha, senha nem aplicativo fora das crases", not brasil,
+        "; ".join(repr(v[:60]) for v in brasil[:10]))
+
 # ajudantes
 idioma.definir("pt")
 confere("pt: número 1.234,5", idioma.numero(1234.5) == "1.234,5")
@@ -85,6 +101,15 @@ confere("en: data por extenso", idioma.data_extenso(dia) == "Sunday, December 6,
 confere("en: data curta", idioma.data_curta(dia) == "Dec 6, 09:57")
 confere("en: texto sem tradução sai igual", idioma.trad("texto que não existe no catálogo") == "texto que não existe no catálogo")
 confere("código inválido vira pt", idioma.definir("xx") == "pt")
+confere("pt-PT é válido e tem nome", idioma.valido("pt-PT") and idioma.NOMES["pt-PT"] == "Português (Portugal)")
+idioma.definir("pt-PT")
+confere("pt-PT: número 1.234,5", idioma.numero(1234.5) == "1.234,5")
+confere("pt-PT: data por extenso", idioma.data_extenso(dia) == "domingo, 6 de dezembro de 2026")
+confere("pt-PT: data curta", idioma.data_curta(dia) == "06/12 09:57")
+confere("pt-PT: não é inglês", not idioma.ingles())
+com_arquivo = next(k for k in cat_pt if re.search(r"\barquivo\b", CRASES.sub("", k)))
+confere("pt-PT: arquivo vira ficheiro", "ficheiro" in idioma.trad(com_arquivo), idioma.trad(com_arquivo))
+confere("pt-PT: texto sem tradução sai igual", idioma.trad("texto que não existe no catálogo") == "texto que não existe no catálogo")
 n = idioma.normalizar_comando
 confere("comando: /reminder", n("/reminder tomorrow at 9am call") == "/lembrete tomorrow at 9am call")
 confere("comando: /voice on", n("/voice on") == "/voz ligar")

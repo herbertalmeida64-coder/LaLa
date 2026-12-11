@@ -1,0 +1,19 @@
+{
+ "Ainda não tenho acesso ao seu e-mail. Para ligar (só leitura):\n\n1. Na sua conta Google, ative a verificação em duas etapas e crie uma **senha de app** (myaccount.google.com/apppasswords).\n2. No PC, crie o arquivo `email_conta.txt` na pasta `.openjarvis` do seu usuário, com o endereço na primeira linha e a senha de app na segunda.\n\nNão me mande a senha pelo chat. Eu só leio: não envio, não apago e não marco como lido.": "Ainda não tenho acesso ao seu e-mail. Para ligar (só leitura):\n\n1. Na sua conta Google, ative a verificação em dois passos e crie uma **palavra-passe de aplicação** (myaccount.google.com/apppasswords).\n2. No PC, crie o ficheiro `email_conta.txt` na pasta `.openjarvis` do seu utilizador, com o endereço na primeira linha e a palavra-passe de aplicação na segunda.\n\nNão me envie a palavra-passe pelo chat. Eu só leio: não envio, não apago e não marco como lido.",
+ "hoje {hora}": "hoje {hora}",
+ "ontem {hora}": "ontem {hora}",
+ "**Nenhum e-mail não lido. Estes são os mais recentes:**": "**Nenhum e-mail por ler. Estes são os mais recentes:**",
+ "Não consegui abrir a caixa de entrada em modo de leitura.": "Não consegui abrir a caixa de entrada em modo de leitura.",
+ "Não tenho um e-mail número {numero} na última lista. Peça `/emails` de novo.": "Não tenho um e-mail número {numero} na última lista. Peça `/emails` de novo.",
+ "A caixa de entrada está vazia.": "A caixa de entrada está vazia.",
+ "**Caixa de entrada: {total} não lidos**": "**Caixa de entrada: {total} por ler**",
+ "**Caixa de entrada: {total} não lido**": "**Caixa de entrada: {total} por ler**",
+ "Para abrir um: `/email 2`. Para um resumo de todos: `/emails resumo`. Eu só leio: nada é marcado como lido, respondido ou apagado.": "Para abrir um: `/email 2`. Para um resumo de todos: `/emails resumo`. Eu só leio: nada é marcado como lido, respondido ou apagado.",
+ "Não consegui ligar ao servidor de e-mail ({tipo}).": "Não consegui ligar ao servidor de e-mail ({tipo}).",
+ "O servidor recusou o acesso. Confira o endereço e a senha de app em `email_conta.txt` (tem de ser uma senha de app, não a senha normal).": "O servidor recusou o acesso. Verifique o endereço e a palavra-passe de aplicação em `email_conta.txt` (tem de ser uma palavra-passe de aplicação, não a palavra-passe normal).",
+ "A leitura da caixa de entrada falhou ({tipo}).": "A leitura da caixa de entrada falhou ({tipo}).",
+ "Não consegui ler esse e-mail ({tipo}).": "Não consegui ler este e-mail ({tipo}).",
+ "Mostrei os {n} mais recentes.": "Mostrei os {n} mais recentes.",
+ "(sem remetente)": "(sem remetente)",
+ "(sem assunto)": "(sem assunto)"
+}

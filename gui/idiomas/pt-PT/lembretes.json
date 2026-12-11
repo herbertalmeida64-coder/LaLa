@@ -1,0 +1,19 @@
+{
+ "Para ver tudo: `/lembretes`. Para concluir: `/feito 3`. Para apagar: `/apagar 3`.": "Para ver tudo: `/lembretes`. Para concluir: `/feito 3`. Para apagar: `/apagar 3`.",
+ "{rotulo}{data} às {hora}": "{rotulo}{data} às {hora}",
+ "sem data": "sem data",
+ "Você não tem lembretes nem tarefas pendentes.\n\nPara criar: `/lembrete amanhã às 9h ligar para o cliente` ou `/tarefa revisar o pull request`.": "Não tem lembretes nem tarefas pendentes.\n\nPara criar: `/lembrete amanhã às 9h ligar para o cliente` ou `/tarefa revisar o pull request`.",
+ "**Lembretes e tarefas pendentes**": "**Lembretes e tarefas pendentes**",
+ "Faltou dizer o quê. Exemplos: `/lembrete amanhã às 9h ligar para o cliente` ou `/tarefa revisar o pull request`.": "Faltou indicar o quê. Exemplos: `/lembrete amanhã às 9h ligar para o cliente` ou `/tarefa revisar o pull request`.",
+ "Tarefa anotada: **#{numero}** {texto} (sem data).\n\n{ajuda}": "Tarefa anotada: **#{numero}** {texto} (sem data).\n\n{ajuda}",
+ "O aviso aparece na janela do LaLa no PC, se ela estiver aberta, e como notificação no celular, se o app tiver sido aberto depois de criado o lembrete.": "O aviso aparece na janela do LaLa no PC, se estiver aberta, e como notificação no telemóvel, se a aplicação tiver sido aberta depois de criado o lembrete.",
+ "Lembrete criado: **#{numero}** {texto}\n\nQuando: **{quando}**": "Lembrete criado: **#{numero}** {texto}\n\nQuando: **{quando}**",
+ "Apagado: **#{numero}** {texto}": "Apagado: **#{numero}** {texto}",
+ "Essa data já passou; confira se entendi certo.": "Essa data já passou; verifique se percebi bem.",
+ "hoje": "hoje",
+ "amanhã": "amanhã",
+ "ontem": "ontem",
+ "Concluído: **#{numero}** {texto}": "Concluído: **#{numero}** {texto}",
+ "vencido": "vencido",
+ "Não achei o item #{numero} entre os pendentes.": "Não encontrei o item #{numero} entre os pendentes."
+}

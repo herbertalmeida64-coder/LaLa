@@ -559,7 +559,10 @@ def gravar_prefs(prefs: dict) -> None:
 def idioma_do_windows() -> str:
     """Idioma sugerido pela interface do Windows: português se ela estiver em português, senão inglês."""
     try:
-        return "pt" if (ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF) == 0x16 else "en"
+        lingua = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+        if lingua == 0x0816:  # português de Portugal
+            return "pt-PT"
+        return "pt" if (lingua & 0x3FF) == 0x16 else "en"
     except Exception:  # noqa: BLE001
         return idioma.PADRAO
 
@@ -3356,11 +3359,12 @@ class Janela:
 
     def _cmd_idioma(self, arg: str) -> str:
         """/idioma pt|en (ou /language): troca o idioma na hora, como em Configurações."""
-        alvo = {"pt": "pt", "portugues": "pt", "portuguese": "pt", "en": "en", "ingles": "en",
+        alvo = {"pt": "pt", "pt-br": "pt", "brasil": "pt", "portugues": "pt", "portuguese": "pt",
+                "pt-pt": "pt-PT", "portugal": "pt-PT", "en": "en", "ingles": "en",
                 "english": "en"}.get(_sem_acentos(arg.strip().lower()))
         if not alvo:
-            return trad("Use `/idioma pt` (português) ou `/idioma en` (inglês). Agora: {nome}.",
-                        nome=idioma.NOMES[idioma.atual()])
+            return trad("Use `/idioma pt` (português do Brasil), `/idioma pt-PT` (português de Portugal) ou "
+                        "`/idioma en` (inglês). Agora: {nome}.", nome=idioma.NOMES[idioma.atual()])
         prefs = carregar_prefs()
         prefs["idioma"] = idioma.definir(alvo)
         try:

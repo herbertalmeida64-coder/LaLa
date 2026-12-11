@@ -87,7 +87,7 @@ def carregar(conv_id: str) -> dict | None:
     reg["mensagens"] = [(str(m[0]), str(m[1])) for m in reg["mensagens"] if isinstance(m, list) and len(m) == 2]
     reg["locais"] = [i for i in reg.get("locais", []) if isinstance(i, int)]
     reg.setdefault("titulo", SEM_TITULO)
-    if reg["titulo"] in (SEM_TITULO, idioma.catalogo().get(SEM_TITULO)):
+    if reg["titulo"] in (SEM_TITULO, idioma.catalogo().get(SEM_TITULO), idioma.catalogo("pt-PT").get(SEM_TITULO)):
         reg["titulo"] = trad(SEM_TITULO)   # título padrão gravado num idioma aparece no idioma atual
     reg.setdefault("categoria", "")
     reg.setdefault("fixada", False)

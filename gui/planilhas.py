@@ -371,7 +371,7 @@ def salvar_da_resposta(resposta: str, pedido: str, pasta: Path) -> tuple[Path, l
     tabelas = [(t, l) for t, l in tabelas_markdown(resposta) if len(l) >= 2]
     if not tabelas:
         return None
-    m = re.search(r"(?:nome d[oe] arquivo|file\s*name)\W*[:：]\s*\**`?([^\n`*]+)", resposta, re.I)
+    m = re.search(r"(?:nome d[oe] (?:arquivo|ficheiro)|file\s*name)\W*[:：]\s*\**`?([^\n`*]+)", resposta, re.I)
     if m:
         nome = nome_seguro(m.group(1))
     else:

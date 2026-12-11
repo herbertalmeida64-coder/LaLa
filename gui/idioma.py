@@ -1,4 +1,5 @@
-"""Idiomas do LaLa: português do Brasil ("pt", o texto escrito no código) e inglês ("en").
+"""Idiomas do LaLa: português do Brasil ("pt", o texto escrito no código), português de Portugal ("pt-PT")
+e inglês ("en").
 
 Como usar num módulo:
     from idioma import trad, N_
@@ -7,7 +8,9 @@ Como usar num módulo:
     ROTULOS = {"a": N_("Texto")}  ...  trad(ROTULOS["a"])   # constante de módulo: marca agora, traduz na hora de mostrar
 
 Regras:
-- O texto em português é a chave. As traduções ficam em idiomas/en/<módulo>.json (objeto JSON pt -> en).
+- O texto em português do Brasil é a chave. As traduções ficam em idiomas/<idioma>/<módulo>.json (objeto JSON
+  pt -> tradução), em idiomas/en e idiomas/pt-PT.
+- O pt-PT segue o pt em tudo o que não é texto: números, datas e comandos.
 - Nunca chame trad() no nível do módulo (na importação o idioma ainda é o padrão); use N_() e traduza no uso.
 - Sem campos, trad() não chama str.format: chaves { } literais ficam como estão.
 - Texto que não estiver no catálogo sai em português (nunca quebra).
@@ -19,13 +22,13 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-IDIOMAS = ("pt", "en")
-NOMES = {"pt": "Português (Brasil)", "en": "English"}
+IDIOMAS = ("pt", "pt-PT", "en")
+NOMES = {"pt": "Português (Brasil)", "pt-PT": "Português (Portugal)", "en": "English"}
 PADRAO = "pt"
 PASTA = Path(__file__).resolve().parent / "idiomas"
 
 _atual = PADRAO
-_catalogo: dict[str, str] | None = None
+_catalogos: dict[str, dict[str, str]] = {}  # idioma -> catálogo, cada um lido uma vez
 ERROS: list[str] = []  # arquivos de catálogo que não puderam ser lidos (para o teste e o diagnóstico)
 
 
@@ -55,37 +58,36 @@ def N_(texto: str) -> str:
     return texto
 
 
-def catalogo() -> dict[str, str]:
-    """Catálogo inglês completo (todos os idiomas/en/*.json juntos), lido uma vez."""
-    global _catalogo
-    if _catalogo is None:
+def catalogo(codigo: str = "en") -> dict[str, str]:
+    """Catálogo completo de um idioma (todos os idiomas/<codigo>/*.json juntos), lido uma vez. O "pt" não tem."""
+    if codigo not in _catalogos:
         juntos: dict[str, str] = {}
-        ERROS.clear()
-        if not (PASTA / "en").is_dir():
-            ERROS.append(f"pasta não encontrada: {PASTA / 'en'}")  # sem ela, tudo sai em português
-        for arquivo in sorted((PASTA / "en").glob("*.json")):
+        ERROS[:] = [e for e in ERROS if not e.startswith(f"{codigo}/")]
+        pasta = PASTA / codigo
+        if codigo != PADRAO and not pasta.is_dir():
+            ERROS.append(f"{codigo}/: pasta não encontrada: {pasta}")  # sem ela, tudo sai em português do Brasil
+        for arquivo in sorted(pasta.glob("*.json")) if codigo != PADRAO else ():
             try:
                 dados = json.loads(arquivo.read_text(encoding="utf-8"))
             except (OSError, ValueError) as exc:
-                ERROS.append(f"{arquivo.name}: {exc}")
+                ERROS.append(f"{codigo}/{arquivo.name}: {exc}")
                 continue
             if not isinstance(dados, dict):
-                ERROS.append(f"{arquivo.name}: não é um objeto JSON")
+                ERROS.append(f"{codigo}/{arquivo.name}: não é um objeto JSON")
                 continue
             juntos.update({k: v for k, v in dados.items() if isinstance(k, str) and isinstance(v, str) and v})
-        _catalogo = juntos
-    return _catalogo
+        _catalogos[codigo] = juntos
+    return _catalogos[codigo]
 
 
 def recarregar() -> None:
-    """Esquece o catálogo lido (para testes e depois de editar os .json)."""
-    global _catalogo
-    _catalogo = None
+    """Esquece os catálogos lidos (para testes e depois de editar os .json)."""
+    _catalogos.clear()
 
 
 def trad(texto: str, /, **campos: object) -> str:
     """Texto no idioma atual. Com campos, formata depois de traduzir (um campo pode se chamar {texto})."""
-    base = catalogo().get(texto, texto) if _atual == "en" else texto
+    base = texto if _atual == PADRAO else catalogo(_atual).get(texto, texto)
     return base.format(**campos) if campos else base
 
 
@@ -95,7 +97,7 @@ def numero(valor: float, casas: int = 2, enxugar: bool = True) -> str:
     texto = f"{valor:,.{casas}f}"
     if enxugar and casas > 0:
         texto = texto.rstrip("0").rstrip(".")
-    if _atual == "pt":
+    if _atual != "en":
         texto = texto.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
     return texto
 
@@ -112,12 +114,17 @@ MESES = {
 }
 
 
+def _dos_nomes() -> str:
+    """Chave de DIAS e MESES: o pt-PT usa os nomes do pt."""
+    return "en" if _atual == "en" else "pt"
+
+
 def dia_semana(quando: datetime) -> str:
-    return DIAS[_atual][quando.weekday()]
+    return DIAS[_dos_nomes()][quando.weekday()]
 
 
 def nome_mes(mes: int) -> str:
-    return MESES[_atual][mes - 1]
+    return MESES[_dos_nomes()][mes - 1]
 
 
 def data_extenso(quando: datetime) -> str:

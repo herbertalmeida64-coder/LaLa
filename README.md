@@ -5,8 +5,8 @@
 <h1 align="center">LaLa</h1>
 
 <p align="center">
-  A personal assistant that runs on your own computer, in English or Brazilian Portuguese.<br>
-  Um assistente pessoal que roda no seu computador, em inglês ou em português do Brasil.
+  A personal assistant that runs on your own computer, in English, Brazilian Portuguese or European Portuguese.<br>
+  Um assistente pessoal que roda no seu computador, em inglês, em português do Brasil ou em português de Portugal.
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ tools and a code workshop. The language models run in [Ollama](https://ollama.co
 chats, memory and indexes stay in a folder in your user profile. In normal use nothing leaves your PC; web
 search exists, but it starts off and only works when you turn it on.
 
-The whole app works in **English and Brazilian Portuguese**. On first use LaLa asks which one you want, and
+The whole app works in **English, Brazilian Portuguese and European Portuguese**. On first use LaLa asks which one you want, and
 you can switch later in Settings.
 
 Under the hood is [OpenJarvis v1.0.4](https://github.com/open-jarvis/OpenJarvis), with no changes to its code.
@@ -151,7 +151,7 @@ The images were taken by a capture script with a temporary profile. The question
 ## Languages
 
 - **First use:** LaLa asks "Escolha o idioma / Choose your language", with your Windows language highlighted.
-- **Switching later:** Settings > General > "Language (Idioma)", or `/language en` / `/language pt`. The window
+- **Switching later:** Settings > General > "Language (Idioma)", or `/language en` / `/language pt` / `/language pt-PT`. The window
   changes right away.
 - **What changes:** the window, panels, help, messages and all modules. The instructions sent to the model are
   also in the chosen language, and it is asked to answer in that language.
@@ -161,9 +161,11 @@ The images were taken by a capture script with a temporary profile. The question
   "open notepad", "volume up".
 - **Dates:** in English, a date with a slash is month/day (12/10 is December 10); if the first number is over 12,
   it is day/month. Replies always spell out the month.
-- **How it is built:** `gui/idioma.py`. The Portuguese text stays in the code and is the key; the English
-  translations live in `gui/idiomas/en/<module>.json`. Untranslated text falls back to Portuguese instead of
-  breaking.
+- **European Portuguese (pt-PT):** the text is translated; numbers, dates and commands are the same as in
+  Brazilian Portuguese. The voice is still the Brazilian one ("Faber").
+- **How it is built:** `gui/idioma.py`. The Brazilian Portuguese text stays in the code and is the key; the
+  translations live in `gui/idiomas/en/<module>.json` and `gui/idiomas/pt-PT/<module>.json`. Untranslated text
+  falls back to Brazilian Portuguese instead of breaking.
 
 ## What changed compared to OpenJarvis
 
@@ -182,7 +184,7 @@ several model engines. LaLa uses a small part of it and adds the rest on top.
 | Area | OpenJarvis v1.0.4 | LaLa |
 |---|---|---|
 | Interface | Command line, API server and desktop app | Its own tkinter window, with light and dark themes and 90%–130% zoom |
-| Language | English | English and Brazilian Portuguese, chosen on first use |
+| Language | English | English, Brazilian Portuguese and European Portuguese, chosen on first use |
 | Model engine | Several (Ollama, vLLM, NIM, cloud) | Ollama only, at `127.0.0.1:11434` |
 | Chat flow | One call to the model | Quick, Auto and Deep modes with six configurable roles |
 | Telemetry | `enabled = true` by default unless `config.toml` says otherwise | `config.toml` created with `enabled = false`; the window warns if telemetry is on |
@@ -349,7 +351,7 @@ LaLa/
 ├── jarvis-local.ps1        OpenJarvis command line with blocks
 ├── gui/                    The window and the modules
 │   ├── jarvis_gui.pyw      Main window
-│   ├── idioma.py           Languages (English / Portuguese)
+│   ├── idioma.py           Languages (English / Brazilian and European Portuguese)
 │   ├── idiomas/en/         English translations, one file per module
 │   ├── rag.py, oficina.py, skills.py, ferramentas.py, historico.py, importar_memoria.py
 │   ├── voz.py, ouvir.py, lembretes.py, email_leitura.py, planilhas.py, arquivos.py
@@ -427,7 +429,7 @@ ferramentas de cálculo e uma oficina de código. Os modelos de linguagem rodam 
 na sua máquina. As conversas, a memória e os índices ficam numa pasta do seu usuário. No uso normal nada sai do
 PC; a pesquisa na web existe, mas começa desligada e só funciona quando você liga.
 
-O app inteiro funciona em **inglês e em português do Brasil**. No primeiro uso o LaLa pergunta qual você quer,
+O app inteiro funciona em **inglês, em português do Brasil e em português de Portugal**. No primeiro uso o LaLa pergunta qual você quer,
 e dá para trocar depois nas Configurações.
 
 Por baixo está o [OpenJarvis v1.0.4](https://github.com/open-jarvis/OpenJarvis), sem nenhuma alteração no código
@@ -544,15 +546,18 @@ As imagens foram tiradas por um script de captura com um perfil temporário. As 
 ## Idiomas
 
 - **Primeiro uso:** o LaLa pergunta "Escolha o idioma / Choose your language", com o idioma do Windows em destaque.
-- **Trocar depois:** Configurações > Geral > "Idioma (Language)", ou `/idioma pt` / `/idioma en`. A janela muda
+- **Trocar depois:** Configurações > Geral > "Idioma (Language)", ou `/idioma pt` / `/idioma pt-PT` / `/idioma en`. A janela muda
   na hora.
 - **O que muda:** a janela, os painéis, a ajuda, as mensagens e todos os módulos. As instruções enviadas ao
   modelo também vão no idioma escolhido, e ele é orientado a responder nesse idioma.
 - **Comandos:** os nomes em português (`/ajuda`, `/salvar`, `/lembrete`…) e em inglês (`/help`, `/save`,
   `/reminder`…) valem nos dois idiomas.
 - **Datas:** em português, data com barra é dia/mês (12/10 é 12 de outubro); em inglês, mês/dia.
-- **Como é feito:** `gui/idioma.py`. O texto em português continua no código e é a chave; as traduções em inglês
-  ficam em `gui/idiomas/en/<módulo>.json`. Texto sem tradução sai em português, sem quebrar.
+- **Português de Portugal (pt-PT):** o texto é traduzido; números, datas e comandos são os do português do Brasil.
+  A voz continua a brasileira ("Faber").
+- **Como é feito:** `gui/idioma.py`. O texto em português do Brasil continua no código e é a chave; as traduções
+  ficam em `gui/idiomas/en/<módulo>.json` e `gui/idiomas/pt-PT/<módulo>.json`. Texto sem tradução sai em
+  português do Brasil, sem quebrar.
 
 ## O que mudou em relação ao OpenJarvis
 
@@ -571,7 +576,7 @@ de desktop e vários motores de modelo. O LaLa usa só uma parte pequena dele e 
 | Área | OpenJarvis v1.0.4 | LaLa |
 |---|---|---|
 | Interface | Linha de comando, servidor de API e app de desktop | Janela própria em tkinter, com tema claro e escuro e zoom de 90% a 130% |
-| Idioma | Inglês | Inglês e português do Brasil, escolhidos no primeiro uso |
+| Idioma | Inglês | Inglês, português do Brasil e português de Portugal, escolhidos no primeiro uso |
 | Motor de modelos | Vários (Ollama, vLLM, NIM, nuvem) | Só o Ollama em `127.0.0.1:11434` |
 | Fluxo da conversa | Uma chamada ao modelo | Modos Rápido, Auto e Profundo, com seis papéis configuráveis |
 | Telemetria | `enabled = true` por padrão, se o `config.toml` não disser o contrário | `config.toml` criado com `enabled = false`; a janela avisa se encontrar a telemetria ligada |
@@ -738,7 +743,7 @@ LaLa/
 ├── jarvis-local.ps1        Linha de comando do OpenJarvis com bloqueios
 ├── gui/                    A janela e os módulos
 │   ├── jarvis_gui.pyw      Janela principal
-│   ├── idioma.py           Idiomas (inglês / português)
+│   ├── idioma.py           Idiomas (inglês / português do Brasil e de Portugal)
 │   ├── idiomas/en/         Traduções para o inglês, um arquivo por módulo
 │   ├── rag.py, oficina.py, skills.py, ferramentas.py, historico.py, importar_memoria.py
 │   ├── voz.py, ouvir.py, lembretes.py, email_leitura.py, planilhas.py, arquivos.py
