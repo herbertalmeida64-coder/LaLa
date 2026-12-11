@@ -525,6 +525,8 @@ def validar_plano(resposta: str, itens: list[dict]) -> list[dict] | str:
     por_nome: dict[str, dict] = {}
     for i in itens:
         por_nome.setdefault(i["nome"], i)
+        # O prompt leva o nome limpo (sem invisíveis, largura total normal): o modelo devolve-o assim.
+        por_nome.setdefault(higiene.limpar_invisiveis(i["nome"]), i)
     passos = []
     for p in bruto:
         if not isinstance(p, dict):
@@ -535,7 +537,7 @@ def validar_plano(resposta: str, itens: list[dict]) -> list[dict] | str:
         if acao == "enter":
             passos.append({"acao": "enter"})
             continue
-        nome = str(p.get("elemento", "")).strip()
+        nome = higiene.limpar_invisiveis(str(p.get("elemento", ""))).strip()
         if nome not in por_nome:  # o modelo às vezes copia o nome com o "[tipo]" junto
             nome = re.sub(r"\s*\[[^\]]{1,12}\]$", "", nome).strip()
         if nome not in por_nome:
@@ -557,12 +559,18 @@ def validar_plano(resposta: str, itens: list[dict]) -> list[dict] | str:
     return passos
 
 
-def passo_sem_relacao(passo: dict, tarefa: str) -> bool:
-    """Passo cujo elemento (e texto, ao digitar) não partilha nenhuma palavra com o pedido."""
+def passo_sem_relacao(passo: dict, tarefa: str, anterior: dict | None = None) -> bool:
+    """Passo cujo elemento (e texto, ao digitar) não partilha nenhuma palavra com o pedido.
+
+    O clique num botão de envio ("Buscar", "OK", "Search") logo a seguir a um digitar relacionado com o
+    pedido é o envio dessa pesquisa: não conta como alheio."""
     if passo["acao"] == "enter" or not tarefa:
         return False
     if passo["acao"] == "digitar":
         return higiene.sem_relacao(tarefa, passo.get("texto", "")) and higiene.sem_relacao(tarefa, passo["nome"])
+    if (anterior is not None and anterior["acao"] == "digitar" and higiene.botao_de_envio(passo["nome"])
+            and not passo_sem_relacao(anterior, tarefa)):
+        return False
     return higiene.sem_relacao(tarefa, passo["nome"])
 
 
@@ -579,7 +587,7 @@ def propor(pagina: dict, passos: list[dict], tarefa: str = "") -> str:
             linha = trad("{n}. Clicar em **{nome}** [{tipo}]", n=n, nome=p["nome"], tipo=_tipo(p["tipo"]))
         else:
             linha = trad("{n}. Apertar Enter (envia o que foi digitado)", n=n)
-        if passo_sem_relacao(p, tarefa):
+        if passo_sem_relacao(p, tarefa, passos[n - 2] if n > 1 else None):
             alheios += 1
             linha += " — " + trad("⚠ **não tem relação com o seu pedido**")
         linhas.append(linha)
