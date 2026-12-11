@@ -422,5 +422,6 @@
  "A receita teve este problema: {erro}\nResponda de novo só com o JSON completo e corrigido.": "The recipe had this problem: {erro}\nAnswer again with only the complete, corrected JSON.",
  "Montando a peça e gravando os arquivos": "Building the part and saving the files",
  "Não consegui montar a peça: {erro}": "I couldn't build the part: {erro}",
- "Não consegui ler a receita: {erro}": "I couldn't read the recipe: {erro}"
+ "Não consegui ler a receita: {erro}": "I couldn't read the recipe: {erro}",
+ "⚠ Um destes e-mails tem texto que dá ordens a um assistente (possível tentativa de manipulação). Não segui nada dele.": "⚠ One of these emails has text that gives orders to an assistant (a possible manipulation attempt). I didn't follow any of it."
 }

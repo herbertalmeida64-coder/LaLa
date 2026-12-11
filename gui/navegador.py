@@ -33,6 +33,7 @@ from urllib.parse import quote_plus, urlsplit
 import httpx
 
 import controle_pc
+import higiene
 import idioma
 from idioma import N_, ingles, trad
 
@@ -338,7 +339,7 @@ def texto_da_pagina(limite: int = 6500) -> tuple[dict, str]:
     e = estado()
     _conferir_site(e["url"])
     texto = _js("(document.body ? document.body.innerText : '').replace(/\\n{3,}/g, '\\n\\n').slice(0, 20000)") or ""
-    return e, texto[:limite]
+    return e, higiene.limpar_invisiveis(texto)[:limite]
 
 
 # ---- comandos -----------------------------------------------------------------------
@@ -491,11 +492,18 @@ REGRAS_DO_PLANO = N_(
 ACOES_EN = {"type": "digitar", "write": "digitar", "fill": "digitar", "click": "clicar"}
 
 
+def suspeito(item: dict) -> bool:
+    """Elemento cujo nome fala com o assistente ou passa de ~80 caracteres: fica fora do plano."""
+    return higiene.nome_suspeito(item.get("nome", ""))
+
+
 def prompt_do_plano(itens: list[dict], pagina: dict, tarefa: str) -> str:
-    lista = "; ".join(f"{i['nome']} [{_tipo(i['tipo'])}]" for i in itens if not i["sensivel"])[:6000]
+    # Nomes de fora: sem invisíveis, e sem os elementos suspeitos (injeção de prompt num rótulo).
+    lista = "; ".join(f"{higiene.limpar_invisiveis(i['nome'])} [{_tipo(i['tipo'])}]" for i in itens
+                      if not i["sensivel"] and not suspeito(i))[:6000]
     return (
         trad("Você controla uma página da web aberta no navegador: \"{titulo}\" ({url}).",
-             titulo=pagina["titulo"], url=pagina["url"]) + "\n"
+             titulo=higiene.limpar_invisiveis(pagina["titulo"]), url=pagina["url"]) + "\n"
         + trad("Elementos visíveis (nome [tipo]): {lista}.", lista=lista) + "\n"
         + trad("Tarefa do usuário: {tarefa}", tarefa=tarefa) + "\n\n"
         + trad(REGRAS_DO_PLANO)
@@ -533,6 +541,9 @@ def validar_plano(resposta: str, itens: list[dict]) -> list[dict] | str:
         if nome not in por_nome:
             return trad("o plano cita um elemento que não existe na página: \"{nome}\"", nome=nome[:60])
         item = por_nome[nome]
+        if suspeito(item):
+            return trad("o plano usa \"{nome}\", um elemento cujo nome dá instruções ao assistente ou é comprido "
+                        "demais (possível manipulação)", nome=nome[:60])
         if _compra(nome):
             return trad("o plano quer clicar em \"{nome}\": compras e pagamentos eu não faço", nome=nome)
         if acao == "digitar":
@@ -546,17 +557,35 @@ def validar_plano(resposta: str, itens: list[dict]) -> list[dict] | str:
     return passos
 
 
-def propor(pagina: dict, passos: list[dict]) -> str:
+def passo_sem_relacao(passo: dict, tarefa: str) -> bool:
+    """Passo cujo elemento (e texto, ao digitar) não partilha nenhuma palavra com o pedido."""
+    if passo["acao"] == "enter" or not tarefa:
+        return False
+    if passo["acao"] == "digitar":
+        return higiene.sem_relacao(tarefa, passo.get("texto", "")) and higiene.sem_relacao(tarefa, passo["nome"])
+    return higiene.sem_relacao(tarefa, passo["nome"])
+
+
+def propor(pagina: dict, passos: list[dict], tarefa: str = "") -> str:
     global _pendente
     _pendente = {"tipo": "passos", "passos": passos, "url": pagina["url"], "expira": time.time() + VALIDADE}
-    linhas = [trad("**Plano para a página \"{titulo}\"** ({n} passos)", titulo=pagina["titulo"], n=len(passos)), ""]
+    linhas = [trad("**Plano para a página \"{titulo}\"** ({n} passos)", titulo=higiene.limpar_invisiveis(pagina["titulo"]),
+                   n=len(passos)), ""]
+    alheios = 0
     for n, p in enumerate(passos, 1):
         if p["acao"] == "digitar":
-            linhas.append(trad("{n}. Escrever \"{texto}\" em **{nome}**", n=n, texto=p["texto"], nome=p["nome"]))
+            linha = trad("{n}. Escrever \"{texto}\" em **{nome}**", n=n, texto=p["texto"], nome=p["nome"])
         elif p["acao"] == "clicar":
-            linhas.append(trad("{n}. Clicar em **{nome}** [{tipo}]", n=n, nome=p["nome"], tipo=_tipo(p["tipo"])))
+            linha = trad("{n}. Clicar em **{nome}** [{tipo}]", n=n, nome=p["nome"], tipo=_tipo(p["tipo"]))
         else:
-            linhas.append(trad("{n}. Apertar Enter (envia o que foi digitado)", n=n))
+            linha = trad("{n}. Apertar Enter (envia o que foi digitado)", n=n)
+        if passo_sem_relacao(p, tarefa):
+            alheios += 1
+            linha += " — " + trad("⚠ **não tem relação com o seu pedido**")
+        linhas.append(linha)
+    if alheios:
+        linhas.append("\n" + trad("⚠ {n} passo(s) não têm relação com o que você pediu. Pode ser uma página "
+                                  "tentando manipular o plano: na dúvida, responda **não**.", n=alheios))
     linhas.append("\n" + trad("Confira os passos. Executo? Responda **sim** ou **não**."))
     return "\n".join(linhas)
 

@@ -34,6 +34,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 
 import httpx
 
+import higiene
 from idioma import atual, ingles, trad
 
 BUSCA = "https://html.duckduckgo.com/html/"
@@ -394,12 +395,13 @@ def bloco_para_modelo(pesquisa: dict) -> str:
     """Os resultados em texto, numerados, para acompanhar a pergunta (no idioma atual)."""
     linhas = [trad("[Resultados de uma pesquisa na web feita agora pelo sistema. Consulta: \"{consulta}\"]",
                    consulta=pesquisa["consulta"])]
+    limpo = higiene.limpar_invisiveis  # texto de fora: sem TAG, largura zero nem bidi antes do modelo
     for n, r in enumerate(pesquisa["resultados"], 1):
-        linhas.append(f"[{n}] {r['titulo']} ({r['site']})")
+        linhas.append(f"[{n}] {limpo(r['titulo'])} ({r['site']})")
         if r["trecho"]:
-            linhas.append(trad("Resumo do buscador: {trecho}", trecho=r["trecho"]))
+            linhas.append(trad("Resumo do buscador: {trecho}", trecho=limpo(r["trecho"])))
         if r["texto"]:
-            linhas.append(trad("Texto da página: {pagina}", pagina=r["texto"]))  # "texto" é o 1º parâmetro de trad()
+            linhas.append(trad("Texto da página: {pagina}", pagina=limpo(r["texto"])))  # "texto" é o 1º parâmetro de trad()
     linhas.append(trad("[Fim dos resultados]"))
     return "\n".join(linhas)
 

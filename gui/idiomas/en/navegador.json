@@ -54,5 +54,8 @@
  "Voltei. Agora em: **{titulo}** — {url}": "Went back. Now on: **{titulo}** — {url}",
  "{n}. Apertar Enter (envia o que foi digitado)": "{n}. Press Enter (sends what was typed)",
  "{n}. Clicar em **{nome}** [{tipo}]": "{n}. Click **{nome}** [{tipo}]",
- "{n}. Escrever \"{texto}\" em **{nome}**": "{n}. Type \"{texto}\" into **{nome}**"
+ "{n}. Escrever \"{texto}\" em **{nome}**": "{n}. Type \"{texto}\" into **{nome}**",
+ "o plano usa \"{nome}\", um elemento cujo nome dá instruções ao assistente ou é comprido demais (possível manipulação)": "the plan uses \"{nome}\", an element whose name gives instructions to the assistant or is too long (possible manipulation)",
+ "⚠ **não tem relação com o seu pedido**": "⚠ **has nothing to do with your request**",
+ "⚠ {n} passo(s) não têm relação com o que você pediu. Pode ser uma página tentando manipular o plano: na dúvida, responda **não**.": "⚠ {n} step(s) have nothing to do with what you asked. It may be a page trying to manipulate the plan: if in doubt, answer **no**."
 }

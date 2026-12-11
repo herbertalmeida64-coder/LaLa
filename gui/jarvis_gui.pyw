@@ -46,6 +46,7 @@ import sys  # noqa: E402
 
 if str(AQUI) not in sys.path:  # os módulos (idioma, voz, oficina...) ficam ao lado deste arquivo
     sys.path.insert(0, str(AQUI))
+import higiene  # noqa: E402  (texto de fora: tira invisíveis antes do modelo e contactos da resposta)
 import idioma  # noqa: E402
 import motor_openjarvis  # noqa: E402  (o único sítio com os internos do OpenJarvis)
 import perfil as instalacao  # noqa: E402  (completo ou dartrad: que funções fazem parte desta instalação)
@@ -1376,7 +1377,7 @@ class Motor:
                                            "Dá para ir passo a passo com `/nav links`, `/nav clicar` e `/nav digitar`.",
                                            motivo=passos)))
         else:
-            self.saida.put(("pedaco", nv.propor(pagina, passos)))
+            self.saida.put(("pedaco", nv.propor(pagina, passos, texto)))
         return [cfg["modelo"]]
 
     async def _assistido(self, fazer, build: dict) -> list[str]:
@@ -1442,13 +1443,21 @@ class Motor:
         except em.ErroEmail as exc:
             self.saida.put(("pedaco", str(exc)))
             return []
+        # Texto de fora: sem caracteres invisíveis (TAG, largura zero, bidi) antes de chegar ao modelo.
+        cabeca, material = higiene.limpar_invisiveis(cabeca), higiene.limpar_invisiveis(material)
         self.saida.put(("etapa", trad("Resumindo")))
         self.saida.put(("pedaco", cabeca))
         cfg = {**self._papel(build, "conversa"), "pensar": False, "temperatura": 0.2}
-        await self._gerar(
+        resumo = await self._gerar(
             self._mensagens(trad(PROMPT_EMAIL),
                             [("user", trad("[Início dos e-mails]\n{material}\n[Fim dos e-mails]", material=material))]),
-            cfg, emitir=True, limite=700)
+            cfg, limite=700)
+        # O prompt já proíbe links e endereços; o código garante (o resumo só aparece depois de limpo).
+        resumo, _tirados = higiene.tirar_contatos(resumo)
+        self.saida.put(("pedaco", resumo))
+        if higiene.fala_com_assistente(material):
+            self.saida.put(("pedaco", "\n\n" + trad("⚠ Um destes e-mails tem texto que dá ordens a um assistente "
+                                                     "(possível tentativa de manipulação). Não segui nada dele.")))
         self.saida.put(("pedaco", trad("\n\nEu só leio: nada foi marcado como lido, respondido ou apagado.")))
         return [cfg["modelo"]]
 
