@@ -23,6 +23,12 @@ Copy-Item (Join-Path $PSScriptRoot 'Instalar.cmd'), (Join-Path $PSScriptRoot 'LE
 # Licença (Apache 2.0 do OpenJarvis) e requisitos com hash usados pelo Instalar.ps1
 Copy-Item (Join-Path $PSScriptRoot 'NOTICE.txt'), (Join-Path $PSScriptRoot 'THIRD-PARTY.txt'), `
     (Join-Path $PSScriptRoot 'requisitos-ambiente.txt'), (Join-Path $PSScriptRoot 'requisitos-voz.txt') $saida
+# LICENSE (Apache 2.0 do LaLa) e NOTICE da raiz do projeto: sem eles o pacote não sai.
+foreach ($nome in 'LICENSE', 'NOTICE') {
+    $origem = Join-Path $raiz $nome
+    if (-not (Test-Path $origem)) { throw "Falta o $nome na raiz do projeto ($raiz)." }
+    Copy-Item $origem $saida
+}
 
 # Os .ps1 vão com BOM: o PowerShell 5 do Windows lê acentos errado sem ele.
 $bom = New-Object System.Text.UTF8Encoding($true)
