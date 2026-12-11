@@ -22,7 +22,8 @@ Copy-Item (Join-Path $raiz 'Abrir LaLa.cmd'), (Join-Path $raiz 'LaLa remoto.cmd'
 Copy-Item (Join-Path $PSScriptRoot 'Instalar.cmd'), (Join-Path $PSScriptRoot 'LEIA-ME.md') $saida
 # Licença (Apache 2.0 do OpenJarvis) e requisitos com hash usados pelo Instalar.ps1
 Copy-Item (Join-Path $PSScriptRoot 'NOTICE.txt'), (Join-Path $PSScriptRoot 'THIRD-PARTY.txt'), `
-    (Join-Path $PSScriptRoot 'requisitos-ambiente.txt'), (Join-Path $PSScriptRoot 'requisitos-voz.txt') $saida
+    (Join-Path $PSScriptRoot 'requisitos-ambiente.txt'), (Join-Path $PSScriptRoot 'requisitos-voz.txt'), `
+    (Join-Path $PSScriptRoot 'requisitos-pdf.txt') $saida
 # LICENSE (Apache 2.0 do LaLa) e NOTICE da raiz do projeto: sem eles o pacote não sai.
 foreach ($nome in 'LICENSE', 'NOTICE') {
     $origem = Join-Path $raiz $nome

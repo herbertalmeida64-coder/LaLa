@@ -186,8 +186,8 @@ else {
           '   The versions are the ones pinned in uv.lock; nothing is installed outside this folder.'
     Mostrar "uv sync --frozen --no-dev --python `"$python`"     (dentro de OpenJarvis)" `
             "uv sync --frozen --no-dev --python `"$python`"     (inside OpenJarvis)"
-    Mostrar 'uv pip install pypdf==7.2.0 cryptography==51.0.0   (leitura de PDF na busca em documentos)' `
-            'uv pip install pypdf==7.2.0 cryptography==51.0.0   (PDF reading for document search)'
+    Mostrar 'uv pip install --no-deps --require-hashes -r requisitos-pdf.txt   (pypdf e cryptography: leitura de PDF na busca em documentos)' `
+            'uv pip install --no-deps --require-hashes -r requisitos-pdf.txt   (pypdf and cryptography: PDF reading for document search)'
     Mostrar 'uv pip install manifold3d==3.5.5   (peças para impressão 3D: /peca)' `
             'uv pip install manifold3d==3.5.5   (3D-printed parts: /part)'
     if (-not (Perguntar 'Instalar agora?' 'Install now?')) { Aviso 'Instalação cancelada.' 'Installation canceled.'; exit 1 }
@@ -197,7 +197,8 @@ else {
     try {
         & uv sync --frozen --no-dev --python $python
         if ($LASTEXITCODE -ne 0) { throw (Msg 'O uv sync falhou; veja a mensagem acima.' 'uv sync failed; see the message above.') }
-        & uv pip install --python $venvPy 'pypdf==7.2.0' 'cryptography==51.0.0'
+        # pypdf e cryptography com versões e hashes fixos (o cffi de que o cryptography precisa já vem no uv.lock)
+        & uv pip install --python $venvPy --no-deps --require-hashes -r (Join-Path $raiz 'requisitos-pdf.txt')
         if ($LASTEXITCODE -ne 0) { throw (Msg 'A instalação do pypdf/cryptography falhou.' 'Installing pypdf/cryptography failed.') }
         # Correções de segurança das dependências do OpenJarvis e a manifold3d (peças 3D), versões e hashes fixos
         # em requisitos-ambiente.txt: o uv recusa qualquer arquivo diferente do publicado.
@@ -338,24 +339,49 @@ else {
         # ambiente do OpenJarvis não traz (flatbuffers, protobuf, pathvalidate)
         & uv pip install --python $venvPy --target $libs --no-deps --require-hashes -r (Join-Path $raiz 'requisitos-voz.txt')
         if ($LASTEXITCODE -ne 0) { Aviso 'As bibliotecas de voz falharam; o resto do LaLa funciona sem elas.' 'The voice libraries failed; the rest of LaLa works without them.' }
+        # Commits fixos do Hugging Face e SHA-256 de cada ficheiro: grava em .baixando e só renomeia se conferir.
+        # Uma descarga cortada ou diferente apaga-se e repete-se uma vez; nunca se aceita.
+        $piper = 'https://huggingface.co/rhasspy/piper-voices/resolve/b955d4c0b44d917ff51af8cd5710545f874ccc54/pt/pt_BR/faber/medium'
+        $whisper = 'https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120'
         $baixar = @(
-            @{ de = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx';      para = 'pt_BR-faber-medium.onnx' },
-            @{ de = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx.json'; para = 'pt_BR-faber-medium.onnx.json' },
-            @{ de = 'https://huggingface.co/Systran/faster-whisper-small/resolve/main/config.json';    para = 'whisper-small\config.json' },
-            @{ de = 'https://huggingface.co/Systran/faster-whisper-small/resolve/main/tokenizer.json'; para = 'whisper-small\tokenizer.json' },
-            @{ de = 'https://huggingface.co/Systran/faster-whisper-small/resolve/main/vocabulary.txt'; para = 'whisper-small\vocabulary.txt' },
-            @{ de = 'https://huggingface.co/Systran/faster-whisper-small/resolve/main/model.bin';      para = 'whisper-small\model.bin' }
+            @{ de = "$piper/pt_BR-faber-medium.onnx";      para = 'pt_BR-faber-medium.onnx';      sha = '75E913EB463DB0B6AC7DDF68D3E4C9AC19ACE36DC3B710A81039B448352B8FFC' },
+            @{ de = "$piper/pt_BR-faber-medium.onnx.json"; para = 'pt_BR-faber-medium.onnx.json'; sha = '6B6801319E5A70AA4D75C63343515F55D1CD671ECD1AC511586BC16216812261' },
+            @{ de = "$whisper/config.json";    para = 'whisper-small\config.json';    sha = 'B55496AC7940A7AE47D2C01EAB40EDFD8701FEEC1229D9CCE3B40014383FB828' },
+            @{ de = "$whisper/tokenizer.json"; para = 'whisper-small\tokenizer.json'; sha = 'FB7B63191E9BB045082C79FD742A3106A12C99513AB30DF4A0D47FA6CB6FD0AB' },
+            @{ de = "$whisper/vocabulary.txt"; para = 'whisper-small\vocabulary.txt'; sha = '34CE3FE1C5041027B3F8D42912270993F986DBC4BB34CF27F951E34A1E453913' },
+            @{ de = "$whisper/model.bin";      para = 'whisper-small\model.bin';      sha = '3E305921506D8872816023E4C273E75D2419FB89B24DA97B4FE7BCE14170D671' }
         )
         $ProgressPreference = 'SilentlyContinue'   # sem isto o download fica muito lento no PowerShell 5
+        $falhas = 0
         foreach ($b in $baixar) {
             $destino = Join-Path $voz $b.para
-            if (Test-Path $destino) { continue }
-            Linha "   baixando $($b.para) ..." "   downloading $($b.para) ..."
-            try { Invoke-WebRequest -UseBasicParsing -Uri $b.de -OutFile $destino }
-            catch { Aviso "Falhou: $($b.de)" "Failed: $($b.de)"; if (Test-Path $destino) { Remove-Item $destino } }
+            if ((Test-Path $destino) -and ((Get-FileHash $destino -Algorithm SHA256).Hash -eq $b.sha)) { continue }
+            $temp = "$destino.baixando"
+            $certo = $false
+            foreach ($tentativa in 1, 2) {
+                Linha "   baixando $($b.para) ($tentativa/2) ..." "   downloading $($b.para) ($tentativa/2) ..."
+                try {
+                    Invoke-WebRequest -UseBasicParsing -Uri $b.de -OutFile $temp
+                    if ((Get-FileHash $temp -Algorithm SHA256).Hash -eq $b.sha) {
+                        Move-Item -Force $temp $destino
+                        $certo = $true
+                        break
+                    }
+                    Aviso "   $($b.para) não confere com o original; apagado." "   $($b.para) does not match the original; deleted."
+                } catch {
+                    Aviso "   Falhou: $($b.de)" "   Failed: $($b.de)"
+                }
+                if (Test-Path $temp) { Remove-Item -Force $temp }
+            }
+            if (-not $certo) { $falhas++ }
         }
+        if ($falhas -gt 0) {
+            Aviso "A voz não ficou completa ($falhas ficheiro(s) em falta). Rode o instalador de novo para tentar outra vez." `
+                  "The voice is not complete ($falhas file(s) missing). Run the installer again to retry."
+        } else {
         Certo 'Voz instalada. Na janela: clique em Ouvir, F2 para falar, F3 para conversa contínua.' `
               'Voice installed. In the window: click Listen, F2 to speak, F3 for continuous conversation.'
+        }
     } else {
         Aviso 'Sem voz por enquanto. Rode este instalador de novo quando quiser instalá-la.' `
               'No voice for now. Run this installer again whenever you want to install it.'
