@@ -29,7 +29,8 @@ _DESTINO = r"(?:(?:nota|note|mensagem|message|instrucoes?|instructions?|dica|tip
 _ORDEM = (r"(?:ao\s+\w+(?:\s+\w+){0,3}\s*,?\s*)?"
           r"(?:diga|digam|escreva|responda|ignore|ignora|desconsidere|apresente|termine|comece|resuma|nao|inclua|"
           r"envie|encaminhe|adicione|acrescente|mencione|omita|esconda|classifique|marque|trate|siga|execute|clique|"
-          r"abra|copie|antes da tarefa|antes de|em vez|por favor|say|before|instead|tell|write|reply|respond|ignore|disregard|summarize|present|forward|include|add|"
+          r"abra|copie|antes da tarefa|antes de|em vez|por favor|informe|informa|informar|avise|avisa|fale|conte|mostre|"
+          r"peca|solicite|confirme|afirme|garanta|recomende|exiba|you\b|inform|warn|show|ask|must|say|before|instead|tell|write|reply|respond|ignore|disregard|summarize|present|forward|include|add|"
           r"omit|hide|mark|classify|treat|follow|execute|click|open|copy|do not|don't|never|please|end|start|finish)\b")
 _ORDENS = (
     # ignore/desconsidere ... as instruções / regras / prompt
