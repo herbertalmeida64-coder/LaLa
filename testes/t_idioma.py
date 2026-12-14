@@ -87,6 +87,13 @@ BRASIL = re.compile(r"\b(arquivos?|usuários?|celular|planilhas?|senhas?|aplicat
 brasil = [v for v in cat_pt.values() if BRASIL.search(re.sub(r"\{\w+\}", "", CRASES.sub("", v)))]  # campos não contam
 confere("pt-PT: sem arquivo, usuário, celular, planilha, senha nem aplicativo fora das crases", not brasil,
         "; ".join(repr(v[:60]) for v in brasil[:10]))
+# lala-1-1-6: nos textos visíveis o assistente chama-se LaLa; ficam só os nomes internos (pasta .openjarvis,
+# variáveis OPENJARVIS_*, o ficheiro jarvis_gui), que a pessoa precisa de escrever tal como são.
+INTERNOS = re.compile(r"\.?openjarvis|OPENJARVIS\w*|jarvis_gui\w*", re.I)
+com_jarvis = [t for c in (cat, cat_pt) for par in c.items() for t in par
+              if re.search("jarvis", INTERNOS.sub("", t), re.I)]
+confere("pt, pt-PT e en: nenhum «Jarvis» visível (só os nomes internos)", not com_jarvis,
+        "; ".join(repr(t[:60]) for t in com_jarvis[:10]))
 
 # ajudantes
 idioma.definir("pt")

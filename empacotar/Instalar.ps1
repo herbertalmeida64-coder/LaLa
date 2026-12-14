@@ -8,10 +8,10 @@
 # - Perfil: -Perfil Completo (o LaLa inteiro) ou -Perfil DartRAD (o que o DartRAD Studio usa: conversa, código e
 #   biblioteca; sem voz, e-mail, controle do PC, navegador, pesquisa na web, peças 3D, planilhas e lembretes).
 #   Sem -Perfil, fica o da última instalação nesta pasta (perfil.txt), ou Completo.
-# - Modelo de conversa do perfil DartRAD: -Modelo 9b ou -Modelo 2b. Sem ele, pergunta, já com a sugestão
-#   tirada da memória de vídeo.
+# - Modelo de conversa do perfil DartRAD: -Modelo 4b (por omissão), -Modelo 9b (mais fiel) ou -Modelo 2b (leve).
+#   Sem ele, pergunta, já com a sugestão tirada da memória de vídeo.
 param([switch]$SoVerificar, [ValidateSet('pt', 'en')][string]$Idioma,
-      [ValidateSet('Completo', 'DartRAD')][string]$Perfil, [ValidateSet('9b', '2b')][string]$Modelo)
+      [ValidateSet('Completo', 'DartRAD')][string]$Perfil, [ValidateSet('4b', '9b', '2b')][string]$Modelo)
 
 $ErrorActionPreference = 'Stop'
 if (-not $Idioma) { $Idioma = if ((Get-UICulture).Name -like 'pt*') { 'pt' } else { 'en' } }
@@ -36,6 +36,9 @@ $dartrad = $Perfil -eq 'DartRAD'
 $conversa = @{
     '9b' = @{ nome = 'qwen3.5:9b-q4_K_M'; uso = 'conversa, plano, revisão (principal)'; usoEn = 'chat, planning, review (main)' }
     '2b' = @{ nome = 'qwen3.5:2b-q4_K_M'; uso = 'conversa e código (leve)';             usoEn = 'chat and code (light)' }
+    # lala-1-1-7 (DECISÃO do Líder, 11/12, pelo banco corrigido): o 4b é o do DartRAD por omissão, 2,5 vezes mais
+    # rápido que o 9b; o 9b fica como a opção mais fiel (menos componentes inventados).
+    '4b' = @{ nome = 'qwen3:4b';          uso = 'conversa e código (rápido)';           usoEn = 'chat and code (fast)' }
 }
 $embedding = @{ nome = 'qwen3-embedding:0.6b'; uso = 'busca por significado nos seus documentos'; usoEn = 'meaning-based search in your documents' }
 # Opcionais do LaLa completo: a configuração por omissão (build) não os usa; servem a quem os põe no build.json.
@@ -74,8 +77,9 @@ function MemoriaDeVideoGB {
     return [math]::Round($maior / 1GB, 1)
 }
 
-# A sugestão pela placa: 9b com 7 GB de vídeo ou mais; abaixo disso (ou só processador), 2b.
-function SugestaoDeModelo($gb) { if ($gb -ge 7) { return '9b' } return '2b' }
+# A sugestão pela placa (perfil DartRAD): 4b com 4 GB de vídeo ou mais; abaixo disso (ou só processador), 2b.
+# O 9b nunca é sugerido: escolhe-o quem quer o mais fiel e tem uns 8 GB de vídeo.
+function SugestaoDeModelo($gb) { if ($gb -ge 4) { return '4b' } return '2b' }
 
 Write-Host ''
 Write-Host (Msg 'LaLa - instalação local' 'LaLa - local installation') -ForegroundColor White
@@ -156,13 +160,15 @@ if ($dartrad) {
     if ($Modelo) { $escolha = $Modelo }
     else {
         Linha '   Modelo de conversa e código do LaLa para o DartRAD:' '   Chat and code model of LaLa for DartRAD:'
-        Linha '     [1] qwen3.5:9b  melhor qualidade; uns 8 GB de memória de vídeo (6,6 GB em disco)' `
-              '     [1] qwen3.5:9b  best quality; about 8 GB of video memory (6.6 GB on disk)'
-        Linha '     [2] qwen3.5:2b  leve; cabe em 4 GB de vídeo ou roda só no processador (1,9 GB em disco)' `
-              '     [2] qwen3.5:2b  light; fits in 4 GB of video memory or runs on the processor only (1.9 GB on disk)'
-        $numero = if ($sugerido -eq '9b') { '1' } else { '2' }
-        $r = Read-Host "   $(Msg "Qual? [1/2] (Enter = $numero, o sugerido)" "Which one? [1/2] (Enter = $numero, the suggested one)")"
-        $escolha = if ($r -eq '1') { '9b' } elseif ($r -eq '2') { '2b' } else { $sugerido }
+        Linha '     [1] qwen3:4b    rápido; uns 4 GB de memória de vídeo (2,5 GB em disco)' `
+              '     [1] qwen3:4b    fast; about 4 GB of video memory (2.5 GB on disk)'
+        Linha '     [2] qwen3.5:9b  mais fiel (inventa menos componentes), 2,5 vezes mais lento; uns 8 GB de vídeo (6,6 GB em disco)' `
+              '     [2] qwen3.5:9b  more faithful (invents fewer components), 2.5 times slower; about 8 GB of video memory (6.6 GB on disk)'
+        Linha '     [3] qwen3.5:2b  leve; roda só no processador (1,9 GB em disco)' `
+              '     [3] qwen3.5:2b  light; runs on the processor only (1.9 GB on disk)'
+        $numero = if ($sugerido -eq '4b') { '1' } else { '3' }
+        $r = Read-Host "   $(Msg "Qual? [1/2/3] (Enter = $numero, o sugerido)" "Which one? [1/2/3] (Enter = $numero, the suggested one)")"
+        $escolha = if ($r -eq '1') { '4b' } elseif ($r -eq '2') { '9b' } elseif ($r -eq '3') { '2b' } else { $sugerido }
     }
     Certo "Modelo de conversa: $($conversa[$escolha].nome)" "Chat model: $($conversa[$escolha].nome)"
 }

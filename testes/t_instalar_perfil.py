@@ -59,7 +59,8 @@ gb = re.search(r"Mem.ria de v.deo: ([\d.,]+) GB", saida)  # o console do PowerSh
 sugestao = re.search(r"Modelo de conversa sugerido para esta placa: (\S+)", saida)
 confere("DartRAD: lê a memória de vídeo e sugere um modelo", gb and sugestao, saida[-400:])
 if gb and sugestao:
-    esperado = "qwen3.5:9b-q4_K_M" if float(gb.group(1).replace(",", ".")) >= 7 else "qwen3.5:2b-q4_K_M"
+    # lala-1-1-7 (DECISÃO do Líder, 11/12): o qwen3:4b por omissão; o 2b só abaixo de 4 GB (ou só processador).
+    esperado = "qwen3:4b" if float(gb.group(1).replace(",", ".")) >= 4 else "qwen3.5:2b-q4_K_M"
     confere(f"DartRAD: a sugestão segue a placa ({gb.group(1)} GB -> {esperado})", sugestao.group(1) == esperado,
             sugestao.group(1))
 confere("verificação: não grava o perfil.txt", not (base / "perfil.txt").exists())
@@ -78,6 +79,11 @@ codigo, saida = correr(pasta_falsa(""))
 confere("perfil.txt vazio: não quebra, fica completo", codigo == 0 and "Perfil: LaLa completo." in saida, saida[-300:])
 codigo, saida = correr(pasta_falsa(), "-Perfil", "DartRAD", "-Modelo", "2b")
 confere("-Modelo 2b aceito na verificação", codigo == 0, saida[-300:])
+for m in ("4b", "9b"):
+    codigo, saida = correr(pasta_falsa(), "-Perfil", "DartRAD", "-Modelo", m)
+    confere(f"-Modelo {m} aceito na verificação", codigo == 0, saida[-300:])
+codigo, saida = correr(pasta_falsa(), "-Perfil", "DartRAD", "-Modelo", "7b")
+confere("-Modelo inválido: recusado", codigo != 0)
 
 # --- 3. a escolha do DartRAD Setup (DARTRAD_LALA_PERFIL) ----------------------
 codigo, saida = correr(pasta_falsa(), perfil_setup="DartRAD")
@@ -99,6 +105,11 @@ confere("voz: o perfil DartRAD salta a voz", "Perfil DartRAD: sem voz" in texto)
 confere("modelos: o completo pede só o 9b e o embedding, e pergunta pelos opcionais",
         "$modelos = @($conversa[$escolha], $embedding)" in texto and "Baixar também os opcionais?" in texto
         and "if (-not $dartrad -and $faltamOpc)" in texto)
+confere("lala-1-1-7: o 4b é o qwen3:4b, o 9b aparece como «mais fiel» e o menu tem as três opções",
+        "'4b' = @{ nome = 'qwen3:4b'" in texto and "mais fiel" in texto and "more faithful" in texto
+        and "[1/2/3]" in texto)
+confere("lala-1-1-7: a sugestão é o 4b a partir de 4 GB e o 2b abaixo; o 9b só por escolha",
+        "function SugestaoDeModelo($gb) { if ($gb -ge 4) { return '4b' } return '2b' }" in texto)
 confere("modelo: -Modelo evita a pergunta; Enter fica com o sugerido",
         "if ($Modelo) { $escolha = $Modelo }" in texto and "else { $sugerido }" in texto)
 
