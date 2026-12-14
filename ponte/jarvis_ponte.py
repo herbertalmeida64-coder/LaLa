@@ -98,6 +98,15 @@ class Estado:
     trinco = threading.Lock()  # uma resposta de cada vez
 
 
+def escolher_modelo(dados: dict, instalados: list[str], omissao: str) -> str:
+    """O modelo do pedido, se for texto e estiver instalado; senão a omissão (o default_model do config.toml).
+
+    O IDE com o modelo vazio nas definições não manda «modelo»: fica o do instalador (qwen3:4b no perfil
+    DartRAD, lala-1-1-7). Um modelo que não está instalado nunca se descarrega: cai na omissão."""
+    modelo = dados.get("modelo")
+    return modelo if isinstance(modelo, str) and modelo in instalados else omissao
+
+
 def registar(texto: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {texto}", flush=True)
 
@@ -230,9 +239,7 @@ class Pedido(BaseHTTPRequestHandler):
         # Comandos em inglês (/voice on, /done 3...) viram o nome em português, como na janela.
         # Texto livre e comandos em português ficam iguais.
         historico[-1] = ("user", idioma.normalizar_comando(historico[-1][1]))
-        modelo = dados.get("modelo")
-        if modelo not in Estado.modelos:
-            modelo = Estado.omissao
+        modelo = escolher_modelo(dados, Estado.modelos, Estado.omissao)
         # pesquisa na web: só quando a app pede, pedido a pedido, e só se o perfil a tiver
         web = dados.get("web") is True and nucleo.instalacao.ativa("pesquisa_web")
 
