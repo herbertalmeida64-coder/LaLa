@@ -4,7 +4,7 @@ Uso: python t_instalar_perfil.py <raiz do LaLa>
 Copia o Instalar.ps1 para pastas temporárias com o mínimo que ele procura (OpenJarvis\\pyproject.toml e
 gui\\jarvis_gui.pyw vazios) e corre só o -SoVerificar: não cria ambiente, não baixa modelos nem a voz.
 """
-import os, re, shutil, subprocess, sys, tempfile
+import atexit, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 raiz = Path(sys.argv[1]).resolve()
@@ -19,6 +19,7 @@ def confere(nome, cond, extra=""):
 
 def pasta_falsa(perfil_txt=None):
     base = Path(tempfile.mkdtemp(prefix="lala_t_inst_"))
+    atexit.register(shutil.rmtree, base, ignore_errors=True)  # nada fica no TEMP
     (base / "OpenJarvis").mkdir()
     (base / "OpenJarvis" / "pyproject.toml").write_text("", encoding="utf-8")
     (base / "gui").mkdir()

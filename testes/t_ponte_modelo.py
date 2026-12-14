@@ -7,15 +7,19 @@ e a ponte usa a omissão. Não toca no Ollama nem descarrega nada: o OpenJarvis 
 é uma pasta temporária.
 """
 import asyncio
+import atexit
 import os
 import queue
+import shutil
 import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
 raiz = Path(sys.argv[1]).resolve()
-os.environ["OPENJARVIS_HOME"] = tempfile.mkdtemp(prefix="lala_t_ponte_")
+PERFIL = tempfile.mkdtemp(prefix="lala_t_ponte_")
+atexit.register(shutil.rmtree, PERFIL, ignore_errors=True)  # nada fica no TEMP
+os.environ["OPENJARVIS_HOME"] = PERFIL
 sys.path.insert(0, str(raiz / "ponte"))
 import jarvis_ponte  # noqa: E402
 
