@@ -81,6 +81,13 @@ function MemoriaDeVideoGB {
 # O 9b nunca é sugerido: escolhe-o quem quer o mais fiel e tem uns 8 GB de vídeo.
 function SugestaoDeModelo($gb) { if ($gb -ge 4) { return '4b' } return '2b' }
 
+# lala-1-2-7: sem pasta de área de trabalho (perfil sem Desktop, ou o Windows não a devolve) não há atalho a criar.
+# Devolve o caminho do atalho, ou $null para o passo 6 o saltar com um aviso em vez de parar o instalador.
+function CaminhoDoAtalho($pastaDesktop) {
+    if (-not $pastaDesktop -or -not (Test-Path -LiteralPath $pastaDesktop -PathType Container)) { return $null }
+    return Join-Path $pastaDesktop 'LaLa.lnk'
+}
+
 Write-Host ''
 Write-Host (Msg 'LaLa - instalação local' 'LaLa - local installation') -ForegroundColor White
 Linha "Pasta: $raiz" "Folder: $raiz"
@@ -427,8 +434,11 @@ elseif (Test-Path (Join-Path $libs 'piper')) {
 
 # ---------------------------------------------------------------- 6. atalho
 Titulo '6. Atalho na área de trabalho' '6. Desktop shortcut'
-$atalho = Join-Path ([Environment]::GetFolderPath('Desktop')) 'LaLa.lnk'
-if (Perguntar "Criar ou atualizar o atalho $atalho ?" "Create or update the shortcut $atalho ?") {
+$atalho = CaminhoDoAtalho ([Environment]::GetFolderPath('Desktop'))
+if (-not $atalho) {
+    Aviso 'Não encontrei a pasta da área de trabalho; sem atalho. Abra pelo arquivo "Abrir LaLa.cmd" desta pasta.' `
+          'Could not find the desktop folder; no shortcut. Open it from the "Abrir LaLa.cmd" file in this folder.'
+} elseif (Perguntar "Criar ou atualizar o atalho $atalho ?" "Create or update the shortcut $atalho ?") {
     $sh = New-Object -ComObject WScript.Shell
     $l = $sh.CreateShortcut($atalho)
     $l.TargetPath = Join-Path $fonte '.venv\Scripts\pythonw.exe'

@@ -114,5 +114,33 @@ confere("lala-1-1-7: a sugestão é o 4b a partir de 4 GB e o 2b abaixo; o 9b s�
 confere("modelo: -Modelo evita a pergunta; Enter fica com o sugerido",
         "if ($Modelo) { $escolha = $Modelo }" in texto and "else { $sugerido }" in texto)
 
+# --- 5. lala-1-2-7: sem pasta Desktop, o atalho é saltado com um aviso ------
+def caminho_do_atalho(pasta):
+    """Corre só a função CaminhoDoAtalho do Instalar.ps1 (tirada pela árvore do parser) com esta pasta."""
+    guiao = ("$a = [System.Management.Automation.Language.Parser]::ParseFile($env:LALA_T_PS1, [ref]$null, [ref]$null); "
+             "$f = $a.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] "
+             "-and $n.Name -eq 'CaminhoDoAtalho' }, $true) | Select-Object -First 1; "
+             "if (-not $f) { 'SEM-FUNCAO'; exit 3 }; . ([scriptblock]::Create($f.Extent.Text)); "
+             "$r = CaminhoDoAtalho $env:LALA_T_PASTA; if ($null -eq $r) { 'NULO' } else { $r }")
+    env = dict(os.environ, LALA_T_PS1=str(ps1), LALA_T_PASTA=pasta)
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", guiao], env=env, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=60, stdin=subprocess.DEVNULL)
+    return r.stdout.strip()
+
+
+area = Path(tempfile.mkdtemp(prefix="lala_t_atalho_ "))  # com espaço no nome, como «Área de Trabalho»
+atexit.register(shutil.rmtree, area, ignore_errors=True)
+confere("atalho: pasta vazia ('') dá nulo", caminho_do_atalho("") == "NULO", caminho_do_atalho(""))
+sumida = str(area / "nao-existe")
+confere("atalho: pasta que não existe dá nulo", caminho_do_atalho(sumida) == "NULO", caminho_do_atalho(sumida))
+(area / "ficheiro").write_text("", encoding="utf-8")
+confere("atalho: um ficheiro no lugar da pasta dá nulo", caminho_do_atalho(str(area / "ficheiro")) == "NULO")
+saida = caminho_do_atalho(str(area))
+confere("atalho: pasta que existe (com espaço) dá <pasta>\\LaLa.lnk", saida == str(area / "LaLa.lnk"), saida)
+confere("atalho: o passo 6 usa a função e avisa em vez de parar",
+        "$atalho = CaminhoDoAtalho ([Environment]::GetFolderPath('Desktop'))" in texto
+        and "if (-not $atalho) {" in texto and "sem atalho." in texto and "no shortcut." in texto
+        and "Join-Path ([Environment]::GetFolderPath('Desktop'))" not in texto)
+
 print(f"{sum(ok)}/{len(ok)} certas")
 sys.exit(0 if all(ok) else 1)
