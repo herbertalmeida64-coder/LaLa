@@ -48,6 +48,7 @@ if str(AQUI) not in sys.path:  # os módulos (idioma, voz, oficina...) ficam ao 
     sys.path.insert(0, str(AQUI))
 import higiene  # noqa: E402  (texto de fora: tira invisíveis antes do modelo e contactos da resposta)
 import idioma  # noqa: E402
+import modelo_omissao  # noqa: E402  (lala-1-2-6: o modelo por omissão pela regra da placa, sem config.toml)
 import motor_openjarvis  # noqa: E402  (o único sítio com os internos do OpenJarvis)
 import perfil as instalacao  # noqa: E402  (completo ou dartrad: que funções fazem parte desta instalação)
 from idioma import N_, trad  # noqa: E402,F401
@@ -806,9 +807,21 @@ class Motor:
             self.jarvis = motor_openjarvis.abrir("ollama")
             cfg = self.jarvis.config
             modelos = self.jarvis.list_models()
-            omissao = cfg.intelligence.default_model or (modelos[0] if modelos else "")
-            if omissao not in modelos and modelos:
-                omissao = modelos[0]
+            # lala-1-2-6: sem default_model instalado, a regra da placa do Instalar.ps1 (4b ou 2b); nunca descarrega.
+            configurado = cfg.intelligence.default_model
+            escolha = modelo_omissao.escolher(configurado, modelos, modelo_omissao.memoria_de_video_gb)
+            omissao = escolha.modelo
+            # Uma nota para o registo da ponte, não um «aviso»: o aviso na janela desliga o envio (é para o analytics).
+            self.nota_omissao = ""
+            if escolha.motivo == "regra":
+                self.nota_omissao = trad("O default_model {configurado} do config.toml não está instalado; "
+                                         "uso o {modelo}, pela memória de vídeo.", configurado=configurado, modelo=omissao)
+            elif escolha.motivo == "outro":
+                self.nota_omissao = trad("O modelo sugerido para esta placa ({sugerido}) não está instalado; "
+                                         "uso o {modelo}.", sugerido=escolha.sugerido, modelo=omissao)
+            elif escolha.motivo == "primeiro":
+                self.nota_omissao = trad("Nem o qwen3:4b nem o qwen3.5:2b-q4_K_M estão instalados; uso o "
+                                         "{modelo}. Nada foi descarregado.", modelo=omissao)
             self.modelos, self.omissao = modelos, omissao
             if motor_openjarvis.analytics_ligado(self.jarvis):
                 self.saida.put(("aviso", trad("ATENÇÃO: [analytics] enabled = true no config.toml.")))

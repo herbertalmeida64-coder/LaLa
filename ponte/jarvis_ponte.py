@@ -347,8 +347,9 @@ def main() -> int:
         print(trad("Confirma que o Ollama está a correr e volta a abrir."))
         return 1
     _, Estado.modelos, Estado.omissao, Estado.versao = msg
-    if Estado.omissao not in Estado.modelos and Estado.modelos:
-        Estado.omissao = Estado.modelos[0]
+    # lala-1-2-6: a omissão já vem do Motor pela regra da placa (gui/modelo_omissao.py); aqui só se mostra a nota.
+    if getattr(Estado.motor, "nota_omissao", ""):
+        print(trad("AVISO:"), Estado.motor.nota_omissao)
 
     try:
         servidor = ThreadingHTTPServer((ENDERECO, PORTA), Pedido)

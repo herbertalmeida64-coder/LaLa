@@ -32,13 +32,16 @@ def confere(nome, cond, extra=""):
     print(("OK   " if cond else "FALHA"), nome, ("  [" + str(extra)[:300] + "]") if not cond else "", flush=True)
 
 
-def arrancar(default_model, instalados):
-    """Corre o Motor.iniciar com um OpenJarvis falso; devolve o motor e a mensagem «pronto» (ou a de falha)."""
+def arrancar(default_model, instalados, gb=8.0):
+    """Corre o Motor.iniciar com um OpenJarvis falso e uma placa de gb GB (lala-1-2-6); devolve o motor e a mensagem
+    «pronto» (ou a de falha)."""
     falso = SimpleNamespace(config=SimpleNamespace(intelligence=SimpleNamespace(default_model=default_model)),
                             list_models=lambda: list(instalados), version="teste")
     abrir, analytics = nucleo.motor_openjarvis.abrir, nucleo.motor_openjarvis.analytics_ligado
+    memoria = nucleo.modelo_omissao.memoria_de_video_gb
     nucleo.motor_openjarvis.abrir = lambda _motor: falso
     nucleo.motor_openjarvis.analytics_ligado = lambda _j: False
+    nucleo.modelo_omissao.memoria_de_video_gb = lambda: gb
     try:
         motor = nucleo.Motor.__new__(nucleo.Motor)  # sem o fio do ciclo: só o iniciar
         motor.saida = queue.Queue()
@@ -46,6 +49,7 @@ def arrancar(default_model, instalados):
         return motor, motor.saida.get_nowait()
     finally:
         nucleo.motor_openjarvis.abrir, nucleo.motor_openjarvis.analytics_ligado = abrir, analytics
+        nucleo.modelo_omissao.memoria_de_video_gb = memoria
 
 
 INSTALADOS = ["qwen3.5:9b-q4_K_M", "qwen3:4b", "qwen3-embedding:0.6b"]
@@ -57,8 +61,24 @@ confere("arranque: a omissão é o default_model do config.toml (qwen3:4b)",
 _, msg = arrancar("qwen3.5:9b-q4_K_M", INSTALADOS)
 confere("arranque: com o 9b no config.toml, a omissão é o 9b", msg[0] == "pronto" and msg[2] == "qwen3.5:9b-q4_K_M", msg)
 _, msg = arrancar("qwen3:4b", ["qwen3.5:9b-q4_K_M"])
-confere("arranque: default_model não instalado -> o primeiro instalado (nada se descarrega)",
+confere("arranque: default_model não instalado e sem 4b nem 2b -> o primeiro instalado (nada se descarrega)",
         msg[0] == "pronto" and msg[2] == "qwen3.5:9b-q4_K_M", msg)
+
+# --- 1b. lala-1-2-6: sem config.toml (default_model vazio) a regra da placa, e o 9b nunca por omissão -------------
+COM_2B = ["qwen3.5:9b-q4_K_M", "qwen3:4b", "qwen3.5:2b-q4_K_M", "qwen3-embedding:0.6b"]
+m, msg = arrancar("", COM_2B, gb=8.0)
+confere("sem config, 8 GB: o 4b (e não o 9b, que é o primeiro da lista), sem nota",
+        msg[0] == "pronto" and msg[2] == "qwen3:4b" and m.nota_omissao == "", (msg, m.nota_omissao))
+m, msg = arrancar("", COM_2B, gb=2.0)
+confere("sem config, 2 GB: o 2b, sem nota", msg[0] == "pronto" and msg[2] == "qwen3.5:2b-q4_K_M" and not m.nota_omissao, msg)
+m, msg = arrancar("", ["qwen3.5:9b-q4_K_M", "qwen3.5:2b-q4_K_M"], gb=8.0)
+confere("sem config, 8 GB e sem o 4b: o 2b, com nota", msg[2] == "qwen3.5:2b-q4_K_M" and "qwen3:4b" in m.nota_omissao,
+        (msg, m.nota_omissao))
+m, msg = arrancar("llama3:70b", COM_2B, gb=8.0)
+confere("default_model não instalado: o 4b pela regra, com nota que o diz",
+        msg[2] == "qwen3:4b" and "llama3:70b" in m.nota_omissao, (msg, m.nota_omissao))
+confere("a nota não passa pela fila como «aviso» (que desligava o envio na janela)",
+        m.saida.empty() and msg[0] == "pronto", msg)
 
 # --- 2. o pedido do IDE -------------------------------------------------------
 escolher = jarvis_ponte.escolher_modelo
