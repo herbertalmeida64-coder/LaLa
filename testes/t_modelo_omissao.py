@@ -4,6 +4,7 @@ Uso: python t_modelo_omissao.py <raiz do LaLa>
 Testa o gui/modelo_omissao.py sozinho: a regra (4b com 4 GB de vídeo ou mais, senão 2b), a escolha entre os modelos
 instalados e a leitura da memória de vídeo. Não toca no Ollama nem descarrega nada.
 """
+import os
 import re
 import sys
 from pathlib import Path
@@ -89,6 +90,13 @@ confere("a janela (Motor.iniciar) escolhe pelo modelo_omissao e já não cai no 
 ponte = (raiz / "ponte" / "jarvis_ponte.py").read_text(encoding="utf-8")
 confere("a ponte já não troca a omissão pelo modelos[0] e mostra a nota",
         "Estado.omissao = Estado.modelos[0]" not in ponte and "nota_omissao" in ponte)
+caminho_ps = mo._powershell()
+confere("reserva CIM: o powershell.exe pelo caminho completo do System32 (reparo LOW da lala-1-2-6)",
+        os.path.isabs(caminho_ps) and caminho_ps.lower().endswith(r"\system32\windowspowershell\v1.0\powershell.exe"),
+        caminho_ps)
+fonte_mo = (raiz / "gui" / "modelo_omissao.py").read_text(encoding="utf-8")
+confere("reserva CIM: o subprocess usa _powershell(), nunca \"powershell\" pelo nome",
+        "[_powershell()," in fonte_mo and '["powershell"' not in fonte_mo)
 confere("o módulo não descarrega nada (sem pull nem rede)",
         not re.search(r"\bpull\b|urllib|requests|http", (raiz / "gui" / "modelo_omissao.py").read_text(encoding="utf-8")))
 

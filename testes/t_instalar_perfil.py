@@ -142,5 +142,83 @@ confere("atalho: o passo 6 usa a função e avisa em vez de parar",
         and "if (-not $atalho) {" in texto and "sem atalho." in texto and "no shortcut." in texto
         and "Join-Path ([Environment]::GetFolderPath('Desktop'))" not in texto)
 
+# --- 6. lala-1-2-1: a digest dos modelos -------------------------------------------------------------------
+# As funções do passo 4 tiradas pela árvore do parser, com um Ollama falso: o TagsDoOllama devolve o JSON que o
+# teste escolhe (LALA_T_TAGS). Nada fala com o Ollama de verdade e nada se descarrega.
+D4B = re.search(r"'4b' = @\{ nome = 'qwen3:4b'; digest = '([0-9a-f]{64})'", texto)
+D4B = D4B.group(1) if D4B else ""
+EMB = re.search(r"nome = 'qwen3-embedding:0\.6b'; digest = '([0-9a-f]{64})'", texto)
+EMB = EMB.group(1) if EMB else ""
+OUTRA = "ab" * 32
+
+
+def conferir(tags, config_novo, config_texto, lista="4b"):
+    """Corre o ConferirModelos com o Ollama falso; devolve (saída, texto do config.toml depois)."""
+    cfg = area / "config.toml"
+    cfg.write_bytes(config_texto.encode("utf-8"))
+    guiao = ("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
+             "$a = [System.Management.Automation.Language.Parser]::ParseFile($env:LALA_T_PS1, [ref]$null, [ref]$null); "
+             "foreach ($n in 'DigestsDasTags', 'ConferirDigest', 'TirarDoDefault', 'ConferirModelos') { "
+             "$f = $a.FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] "
+             "-and $x.Name -eq $n }, $true) | Select-Object -First 1; if (-not $f) { \"SEM-FUNCAO $n\"; exit 3 }; "
+             ". ([scriptblock]::Create($f.Extent.Text)) }; "
+             "function TagsDoOllama { $env:LALA_T_TAGS }; function Msg($pt, $en) { $pt }; "
+             "function Aviso($pt, $en) { \"AVISO $pt\" }; function Certo($pt, $en) { \"OK $pt\" }; "
+             f"$l = @(@{{ nome = 'qwen3:4b'; digest = '{D4B}' }}, @{{ nome = 'qwen3-embedding:0.6b'; digest = '{EMB}' }}); "
+             "if ($env:LALA_T_LISTA -eq 'repetido') { $l += $l[0] }; "
+             "ConferirModelos $l 'qwen3:4b' $env:LALA_T_CFG ($env:LALA_T_NOVO -eq '1')")
+    env = dict(os.environ, LALA_T_PS1=str(ps1), LALA_T_TAGS=tags, LALA_T_CFG=str(cfg),
+               LALA_T_NOVO="1" if config_novo else "0", LALA_T_LISTA=lista)
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", guiao], env=env, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=60, stdin=subprocess.DEVNULL)
+    return r.stdout + r.stderr, cfg.read_bytes().decode("utf-8")
+
+
+def tags(**modelos):
+    import json
+    return json.dumps({"models": [{"name": n, "model": n, "digest": d} for n, d in modelos.items()]})
+
+
+CFG = '[engine]\ndefault = "ollama"\n\n[intelligence]\ndefault_model = "qwen3:4b"\n\n[agent]\n'
+LINHA = 'default_model = "qwen3:4b"'
+confere("digest: cada modelo do instalador tem uma digest de 64 hexadecimais",
+        D4B and EMB and len(re.findall(r"digest = (?:'[0-9a-f]{64}'|\$digest(?:9b|2b))", texto)) == 6
+        and len(re.findall(r"^\$digest(?:9b|2b) = '[0-9a-f]{64}'$", texto, re.M)) == 2)
+saida, cfg = conferir(tags(**{"qwen3:4b": D4B, "qwen3-embedding:0.6b": EMB}), True, CFG)
+confere("digest igual: «Digest conferida» para os dois e o config.toml fica como estava",
+        "OK Digest conferida: qwen3:4b" in saida and "OK Digest conferida: qwen3-embedding:0.6b" in saida
+        and "AVISO" not in saida and cfg == CFG, saida)
+saida, cfg = conferir(tags(**{"qwen3:4b": OUTRA, "qwen3-embedding:0.6b": EMB}), True, CFG)
+confere("digest diferente: aviso com a esperada e a instalada",
+        "AVISO A digest de qwen3:4b não é a esperada" in saida and f"esperada: {D4B}" in saida
+        and f"instalada: {OUTRA}" in saida, saida)
+confere("digest diferente, config.toml novo: o default_model fica comentado (fora do config)",
+        f"\n# {LINHA}" in cfg and f"\n{LINHA}" not in cfg and "Tirei-o do default_model" in saida, cfg)
+saida, cfg = conferir(tags(**{"qwen3:4b": OUTRA, "qwen3-embedding:0.6b": EMB}), False, CFG)
+confere("digest diferente, config.toml que já existia: não lhe mexe e pede para conferir",
+        cfg == CFG and "Confira o default_model" in saida, saida)
+saida, cfg = conferir(tags(**{"qwen3:4b": OUTRA}), True, CFG.replace("\n", "\r\n"))
+confere("config.toml com CRLF: a linha também fica comentada", f"\r\n# {LINHA}" in cfg and f"\r\n{LINHA}" not in cfg, cfg)
+saida, cfg = conferir(tags(**{"qwen3-embedding:0.6b": EMB}), True, CFG)
+confere("modelo em falta: nada sobre ele (o pull já avisou) e o config.toml fica",
+        "qwen3:4b" not in saida and "OK Digest conferida: qwen3-embedding:0.6b" in saida and cfg == CFG, saida)
+saida, _ = conferir(tags(**{"qwen3:4b": "sha256:" + D4B.upper(), "qwen3-embedding:0.6b": EMB}), True, CFG)
+confere("digest com «sha256:» e maiúsculas conta como igual", "OK Digest conferida: qwen3:4b" in saida, saida)
+saida, cfg = conferir("", True, CFG)
+confere("Ollama sem resposta: aviso «ficaram por conferir» e o config.toml fica", "ficaram por conferir" in saida and cfg == CFG, saida)
+saida, _ = conferir("{isto não é json", True, CFG)
+confere("JSON estragado: o mesmo aviso, sem exceção", "ficaram por conferir" in saida and "Exception" not in saida, saida)
+saida, _ = conferir(tags(**{"qwen3:4b": D4B, "qwen3-embedding:0.6b": EMB}), True, CFG, lista="repetido")
+confere("modelo repetido na lista (o 2b nos opcionais): conferido uma vez só",
+        saida.count("OK Digest conferida: qwen3:4b") == 1, saida)
+confere("digest: só o Ollama local (127.0.0.1:11434) e nenhum «ollama pull» nas funções novas",
+        "Invoke-WebRequest -Uri 'http://127.0.0.1:11434/api/tags'" in texto and texto.count("11434/api/tags'") == 1
+        and "& ollama" not in texto[texto.index("function DigestsDasTags"):texto.index("Write-Host ''\nWrite-Host (Msg 'LaLa")])
+passo4 = texto[texto.index("# ---------------------------------------------------------------- 4."):
+               texto.index("# ---------------------------------------------------------------- 5.")]
+confere("passo 4: confere depois dos pulls, com o config.toml que este instalador criou",
+        passo4.rindex("ConferirModelos $aConferir $conversa[$escolha].nome $config $configCriado") > passo4.rindex("& ollama pull")
+        and "$configCriado = $true" in texto)
+
 print(f"{sum(ok)}/{len(ok)} certas")
 sys.exit(0 if all(ok) else 1)

@@ -7,6 +7,7 @@ sempre entre os modelos que o Ollama já tem.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 from typing import Callable, NamedTuple
 
@@ -78,10 +79,17 @@ def _maior_no_registro() -> float:
     return maior
 
 
+def _powershell() -> str:
+    """O powershell.exe do Windows pelo caminho completo (reparo LOW da Segurança na lala-1-2-6): pelo nome, o Windows
+    procurava-o primeiro na pasta atual e no PATH, onde outro programa com esse nome podia estar."""
+    sistema = os.environ.get("SystemRoot") or r"C:\Windows"
+    return os.path.join(sistema, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+
+
 def _maior_no_cim() -> float:
     """Reserva, como no Instalar.ps1: o Win32_VideoController (para lá de 4 GB ele mostra 4)."""
     saida = subprocess.run(
-        ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+        [_powershell(), "-NoProfile", "-NonInteractive", "-Command",
          "(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | "
          "Measure-Object -Property AdapterRAM -Maximum).Maximum"],
         capture_output=True, text=True, timeout=_LIMITE_CIM_S, stdin=subprocess.DEVNULL,

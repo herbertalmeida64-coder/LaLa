@@ -33,18 +33,26 @@ if (-not $Perfil) {
     if ((Test-Path $arquivoPerfil) -and ("$(Get-Content $arquivoPerfil -Raw)".Trim() -eq 'dartrad')) { $Perfil = 'DartRAD' }
 }
 $dartrad = $Perfil -eq 'DartRAD'
+# digest: a do manifesto de cada modelo, a mesma que o /api/tags do Ollama mostra (o «ollama list» mostra os 12
+# primeiros caracteres). A etiqueta (qwen3:4b) pode passar a apontar para pesos novos quando quem publica a atualiza:
+# uma digest diferente dá aviso com as duas e esse modelo não entra no default_model (lala-1-2-1).
+$digest9b = '7dd7bb310c1f18ad132c7fd72e73d4f6cff2e916c596a818701d2a1269037c7f'
+$digest2b = '2fcba4e039b23928e05c8554adc262dbf5652d70bb20a36c947db9272c38c1dc'
 $conversa = @{
-    '9b' = @{ nome = 'qwen3.5:9b-q4_K_M'; uso = 'conversa, plano, revisão (principal)'; usoEn = 'chat, planning, review (main)' }
-    '2b' = @{ nome = 'qwen3.5:2b-q4_K_M'; uso = 'conversa e código (leve)';             usoEn = 'chat and code (light)' }
+    '9b' = @{ nome = 'qwen3.5:9b-q4_K_M'; digest = $digest9b; uso = 'conversa, plano, revisão (principal)'; usoEn = 'chat, planning, review (main)' }
+    '2b' = @{ nome = 'qwen3.5:2b-q4_K_M'; digest = $digest2b; uso = 'conversa e código (leve)';             usoEn = 'chat and code (light)' }
     # lala-1-1-7 (DECISÃO do Líder, 11/12, pelo banco corrigido): o 4b é o do DartRAD por omissão, 2,5 vezes mais
     # rápido que o 9b; o 9b fica como a opção mais fiel (menos componentes inventados).
-    '4b' = @{ nome = 'qwen3:4b';          uso = 'conversa e código (rápido)';           usoEn = 'chat and code (fast)' }
+    '4b' = @{ nome = 'qwen3:4b'; digest = '31d9857b5705086d352d4d6db04e86c5d0f6a2b5d59a4dc7ce5cdb271ccf9141'
+              uso = 'conversa e código (rápido)'; usoEn = 'chat and code (fast)' }
 }
-$embedding = @{ nome = 'qwen3-embedding:0.6b'; uso = 'busca por significado nos seus documentos'; usoEn = 'meaning-based search in your documents' }
+$embedding = @{ nome = 'qwen3-embedding:0.6b'; digest = 'd84267e5df12e19a8be357ab23b88966d61137226724f399707dee270cebccd3'
+                uso = 'busca por significado nos seus documentos'; usoEn = 'meaning-based search in your documents' }
 # Opcionais do LaLa completo: a configuração por omissão (build) não os usa; servem a quem os põe no build.json.
 $opcionais = @(
-    @{ nome = 'qwen3.5:2b-q4_K_M';     uso = 'Maestro (escolhe o caminho; leve)';         usoEn = 'Maestro (picks the path; light)' },
-    @{ nome = 'qwen2.5-coder:7b';      uso = 'Programador';                               usoEn = 'Programmer' }
+    @{ nome = 'qwen3.5:2b-q4_K_M'; digest = $digest2b; uso = 'Maestro (escolhe o caminho; leve)'; usoEn = 'Maestro (picks the path; light)' },
+    @{ nome = 'qwen2.5-coder:7b'; digest = '4aaba1ee422af93aad53ecbdfc8a159770cf254a9950b7a4304cf9ee3555ef31'
+       uso = 'Programador'; usoEn = 'Programmer' }
 )
 
 # Msg 'texto em português' 'English text' -> o texto no idioma escolhido. Sem o texto em inglês, vale o mesmo nos dois.
@@ -86,6 +94,76 @@ function SugestaoDeModelo($gb) { if ($gb -ge 4) { return '4b' } return '2b' }
 function CaminhoDoAtalho($pastaDesktop) {
     if (-not $pastaDesktop -or -not (Test-Path -LiteralPath $pastaDesktop -PathType Container)) { return $null }
     return Join-Path $pastaDesktop 'LaLa.lnk'
+}
+
+# lala-1-2-1: o JSON do /api/tags do Ollama -> @{ 'qwen3:4b' = '<digest em minúsculas, sem sha256:>' }.
+# Um JSON vazio ou estragado dá uma tabela vazia (o passo 4 diz então que não conferiu).
+function DigestsDasTags($json) {
+    $mapa = @{}
+    if (-not $json) { return $mapa }
+    try { $lido = $json | ConvertFrom-Json } catch { return $mapa }
+    foreach ($m in @($lido.models)) {
+        if ($m.name -and $m.digest) { $mapa["$($m.name)"] = ("$($m.digest)".ToLower() -replace '^sha256:', '') }
+    }
+    return $mapa
+}
+
+# 'igual', 'diferente' ou 'falta' (o modelo não está no Ollama).
+function ConferirDigest($nome, $esperada, $mapa) {
+    if (-not $mapa.ContainsKey($nome)) { return 'falta' }
+    if ($mapa[$nome] -ceq "$esperada".ToLower()) { return 'igual' }
+    return 'diferente'
+}
+
+# Só o Ollama local, na mesma morada que o LaLa usa (127.0.0.1:11434); sem resposta devolve ''.
+function TagsDoOllama {
+    try { return (Invoke-WebRequest -Uri 'http://127.0.0.1:11434/api/tags' -UseBasicParsing -TimeoutSec 10).Content }
+    catch { return '' }
+}
+
+# Comenta a linha default_model = "<nome>" do config.toml (só o que este instalador acabou de criar), para a
+# janela e a ponte não a usarem; devolve $true se mudou alguma coisa.
+function TirarDoDefault($arquivo, $nome) {
+    $linha = "default_model = `"$nome`""
+    $texto = [System.IO.File]::ReadAllText($arquivo)
+    if (-not $texto.Contains("`n$linha")) { return $false }
+    $texto = $texto.Replace("`n$linha", "`n# $linha   # digest diferente da esperada (lala-1-2-1): confira antes de usar")
+    [System.IO.File]::WriteAllText($arquivo, $texto, (New-Object System.Text.UTF8Encoding($false)))
+    return $true
+}
+
+# Passo 4, depois dos «ollama pull»: confere a digest de cada modelo instalado da lista. Diferente: aviso com as
+# duas; se for o modelo de conversa e o config.toml é novo, tira-o do default_model. Em falta: os avisos do pull já
+# disseram o que fazer. Não descarrega nada.
+function ConferirModelos($lista, $nomeConversa, $arquivoConfig, $configNovo) {
+    $mapa = DigestsDasTags (TagsDoOllama)
+    if ($mapa.Count -eq 0) {
+        Aviso 'Não consegui ler as digests dos modelos no Ollama (127.0.0.1:11434/api/tags); ficaram por conferir.' `
+              'Could not read the model digests from Ollama (127.0.0.1:11434/api/tags); they were not checked.'
+        return
+    }
+    $vistos = @{}
+    foreach ($m in @($lista)) {
+        if ($vistos.ContainsKey($m.nome)) { continue }
+        $vistos[$m.nome] = $true
+        $estado = ConferirDigest $m.nome $m.digest $mapa
+        if ($estado -eq 'igual') { Certo "Digest conferida: $($m.nome)" "Digest checked: $($m.nome)" }
+        elseif ($estado -eq 'diferente') {
+            Aviso "A digest de $($m.nome) não é a esperada: pode ser uma versão nova publicada com a mesma etiqueta, ou outro ficheiro." `
+                  "The digest of $($m.nome) is not the expected one: it may be a new version published under the same tag, or another file."
+            Aviso "  esperada: $($m.digest)" "  expected: $($m.digest)"
+            Aviso "  instalada: $($mapa[$m.nome])" "  installed: $($mapa[$m.nome])"
+            if ($m.nome -eq $nomeConversa) {
+                if ($configNovo -and (TirarDoDefault $arquivoConfig $m.nome)) {
+                    Aviso "Tirei-o do default_model do $arquivoConfig; a janela e a ponte escolhem pela placa entre os modelos instalados." `
+                          "I took it out of the default_model of $arquivoConfig; the window and the bridge pick by the card among the installed models."
+                } else {
+                    Aviso "Confira o default_model do $arquivoConfig antes de o usar." `
+                          "Check the default_model of $arquivoConfig before using it."
+                }
+            }
+        }
+    }
 }
 
 Write-Host ''
@@ -228,6 +306,7 @@ else {
 # ---------------------------------------------------------------- 3. configuração
 Titulo '3. Configuração (telemetria desligada, só 127.0.0.1)' '3. Configuration (telemetry off, 127.0.0.1 only)'
 $config = Join-Path $dados 'config.toml'
+$configCriado = $false
 if (Test-Path $config) {
     Certo "Já existe $config; não mexi. Confira se tem [analytics] enabled = false." `
           "$config already exists; left it unchanged. Check that it has [analytics] enabled = false."
@@ -269,6 +348,7 @@ sandbox_dangerous = true
 '@
     $texto = $texto.Replace('default_model = "qwen3.5:9b-q4_K_M"', "default_model = `"$($conversa[$escolha].nome)`"")
     [System.IO.File]::WriteAllText($config, $texto, (New-Object System.Text.UTF8Encoding($false)))
+    $configCriado = $true
     Certo "Criado $config" "Created $config"
 }
 if ((Test-Path $config) -and -not (Select-String -Path $config -SimpleMatch "default_model = `"$($conversa[$escolha].nome)`"" -Quiet)) {
@@ -329,6 +409,8 @@ else {
                 }
             }
         }
+        $aConferir = if ($dartrad) { $modelos } else { $modelos + $opcionais }
+        ConferirModelos $aConferir $conversa[$escolha].nome $config $configCriado
     }
 }
 
