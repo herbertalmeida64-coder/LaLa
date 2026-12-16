@@ -33,25 +33,25 @@ if (-not $Perfil) {
     if ((Test-Path $arquivoPerfil) -and ("$(Get-Content $arquivoPerfil -Raw)".Trim() -eq 'dartrad')) { $Perfil = 'DartRAD' }
 }
 $dartrad = $Perfil -eq 'DartRAD'
-# digest: a do manifesto de cada modelo, a mesma que o /api/tags do Ollama mostra (o «ollama list» mostra os 12
-# primeiros caracteres). A etiqueta (qwen3:4b) pode passar a apontar para pesos novos quando quem publica a atualiza:
+# digest: a que o /api/tags do Ollama mostra (o «ollama list» e o ollama.com mostram os 12 primeiros caracteres): o
+# SHA-256 do manifesto publicado no registo, que lista a digest dos pesos, por isso também os cobre. A etiqueta (qwen3:4b) pode passar a apontar para pesos novos quando quem publica a atualiza:
 # uma digest diferente dá aviso com as duas e esse modelo não entra no default_model (lala-1-2-1).
-$digest9b = '7dd7bb310c1f18ad132c7fd72e73d4f6cff2e916c596a818701d2a1269037c7f'
-$digest2b = '2fcba4e039b23928e05c8554adc262dbf5652d70bb20a36c947db9272c38c1dc'
+$digest9b = '56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90'
+$digest2b = '1e2d21a4f03ab9e4a9c1976a4b7e88f21de61d65f2c5485d8fde8942be73f1e7'
 $conversa = @{
     '9b' = @{ nome = 'qwen3.5:9b-q4_K_M'; digest = $digest9b; uso = 'conversa, plano, revisão (principal)'; usoEn = 'chat, planning, review (main)' }
     '2b' = @{ nome = 'qwen3.5:2b-q4_K_M'; digest = $digest2b; uso = 'conversa e código (leve)';             usoEn = 'chat and code (light)' }
     # lala-1-1-7 (DECISÃO do Líder, 11/12, pelo banco corrigido): o 4b é o do DartRAD por omissão, 2,5 vezes mais
     # rápido que o 9b; o 9b fica como a opção mais fiel (menos componentes inventados).
-    '4b' = @{ nome = 'qwen3:4b'; digest = '31d9857b5705086d352d4d6db04e86c5d0f6a2b5d59a4dc7ce5cdb271ccf9141'
+    '4b' = @{ nome = 'qwen3:4b'; digest = '359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7'
               uso = 'conversa e código (rápido)'; usoEn = 'chat and code (fast)' }
 }
-$embedding = @{ nome = 'qwen3-embedding:0.6b'; digest = 'd84267e5df12e19a8be357ab23b88966d61137226724f399707dee270cebccd3'
+$embedding = @{ nome = 'qwen3-embedding:0.6b'; digest = 'ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d'
                 uso = 'busca por significado nos seus documentos'; usoEn = 'meaning-based search in your documents' }
 # Opcionais do LaLa completo: a configuração por omissão (build) não os usa; servem a quem os põe no build.json.
 $opcionais = @(
     @{ nome = 'qwen3.5:2b-q4_K_M'; digest = $digest2b; uso = 'Maestro (escolhe o caminho; leve)'; usoEn = 'Maestro (picks the path; light)' },
-    @{ nome = 'qwen2.5-coder:7b'; digest = '4aaba1ee422af93aad53ecbdfc8a159770cf254a9950b7a4304cf9ee3555ef31'
+    @{ nome = 'qwen2.5-coder:7b'; digest = 'dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364'
        uso = 'Programador'; usoEn = 'Programmer' }
 )
 
